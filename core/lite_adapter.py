@@ -11,8 +11,10 @@
 """
 from __future__ import annotations
 
+import os
+
 from core import questions as _q
-from core.local_client import _one, _state_text
+from core import local_client            # 走模块属性 _one，才能被 GGUF 后端热替换
 from core.questions_lite import LITE_QUESTIONS
 
 # 意图 -> 建议动作。六行常量，按类别，不按词。
@@ -27,7 +29,7 @@ ACTION_BY_INTENT = {
 
 
 def _probs(state: str, q: dict) -> dict:
-    labels, probs, _n = _one(state, q)
+    labels, probs, _n = local_client._one(state, q)
     return {str(k): float(v) for k, v in zip(labels, probs)}
 
 
@@ -39,7 +41,7 @@ def _top(state: str, q: dict):
 
 def analyze(messages: list, relationship: str, reply_to: str | None = None) -> dict:
     """一次前向：意图 6 选 1。红灯只由「异常套路风险」触发。"""
-    state = _state_text(_q.build_state(messages, relationship, reply_to=reply_to))
+    state = local_client._state_text(_q.build_state(messages, relationship, reply_to=reply_to))
     intent, p_intent = _top(state, LITE_QUESTIONS["intent"])
 
     red = intent == "异常套路风险"
@@ -60,3 +62,15 @@ def analyze(messages: list, relationship: str, reply_to: str | None = None) -> d
         "reply_to": reply_to, "draft_skipped": True, "engine": "lite1pass",
         "scam_alert": red,
     }
+
+
+# 可选后端：LE_ENGINE=gguf 时把推理交给 llama.cpp（迁移说明见 core/gguf_client.py）。
+# 不设这个变量就完全不碰它，默认仍是 fp32。
+if os.environ.get("LE_ENGINE", "").lower() == "gguf":
+    try:
+        from core import gguf_client
+
+        if not gguf_client.install():
+            print("[lite_adapter] LE_ENGINE=gguf 但 GGUF 后端不可用，回退 fp32")
+    except Exception as _e:      # 后端起不来不能连累主流程
+        print(f"[lite_adapter] GGUF 后端加载失败，回退 fp32：{_e!r}")

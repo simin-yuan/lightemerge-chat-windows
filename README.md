@@ -59,7 +59,7 @@
 
 - 运行期**不发任何网络请求**（首次下载权重那一次除外，之后断网照常用）。
 - 不读微信进程、不注入、不 Hook、不截图上传；取微信窗口文字用的是**本机离线 OCR**（RapidOCR）。
-- 唯一的网络动作：首次下载模型（可从日志确认），下载地址是 Hugging Face / hf-mirror。
+- 唯一的网络动作：首次下载模型（可从日志确认）。下载源三路自动回退：**魔搭国内直连 → hf-mirror → Hugging Face**，每个文件都按内置 sha256 清单逐位校验，校验不过就换下一个源。
 - 判断全在 CPU：0.8B 模型，内存约 3.2 GB（fp32）/ 2.0 GB（bf16）。
 
 ## 实测到什么程度（不是宣称）
@@ -104,6 +104,7 @@ python lightemerge_tray.py
 ```
 
 首次启动会问要不要下载权重（约 1.4 GB）。也可以手动放：目录里要有 `config.json` + `model.safetensors`，
+实测：魔搭直连 1.5 GB 权重 162 秒下完（约 9.5 MB/s），10 个文件 sha256 与 HF 逐位一致。
 或者设 `LE_MODEL_DIR` 指过去。
 
 ```bat
@@ -144,6 +145,27 @@ python scripts/zip_release.py v0.2.0
 
 CI 也能出包：Actions → **Release** → Run workflow → 填版本号，15 分钟左右产出一个 draft Release。
 
+## 可选：GGUF 后端（实验，默认不开）
+
+`llama.cpp` 的转换脚本已经认得这套架构。实测 Q4_K_M 权重 510 MB、峰值内存 918 MB、
+单条 0.5 s（12 线程）／1.9 s（4 线程），13 道边界题的得分与 fp32 相同。
+
+**但默认仍是 fp32**：12 线程下有几道 p≈0.3 的临界题答案会翻面（4 线程不翻）。
+同一份权重量出两种答案，说明那几题就站在边界上，量化会把它变成随机。
+
+想试的话：
+
+```bash
+# 1) 转成 GGUF（在 llama.cpp 仓库里）
+python convert_hf_to_gguf.py <权重目录> --outtype f16 --outfile le-f16.gguf
+llama-quantize le-f16.gguf le-Q4_K_M.gguf Q4_K_M
+# 2) 把 le-Q4_K_M.gguf 放进权重目录，llama-server 放到任何位置
+set LE_ENGINE=gguf
+set LE_LLAMA_SERVER=C:\path\to\llama-server.exe
+```
+
+全部实测数字与推导见 [docs/量化-实测.md](docs/量化-实测.md)。
+
 ## 目录
 
 ```
@@ -154,7 +176,7 @@ app/overlay.py            贴边悬浮卡片（低置信度改口）
 app/engine.py             推理线程（UI 不阻塞，可切 dtype）
 app/hotkey.py             全局热键（独立 Win32 消息线程）
 app/win32_utils.py        只读窗口定位：类名 + 标题兜底
-app/weights_dl.py         权重下载：hf-mirror 优先 → HF 兜底，逐文件 sha256
+app/weights_dl.py         权重下载：魔搭优先 → hf-mirror → HF 三路回退，内置 sha256 清单逐文件校验
 app/ocr.py                离线 OCR（RapidOCR / Windows OCR）
 core/local_client.py      本地模型调用：一次前向出结论
 core/questions_lite.py    意图 6 分类的题干与判据
