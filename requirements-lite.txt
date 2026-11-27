@@ -1,6 +1,12 @@
-# 只需要这几样，全部 CPU 可跑。GPU 不是必须的。
+# 核心（必需，CPU 可跑）
 torch>=2.2
 transformers>=4.40
 PySide6>=6.6
 numpy
 sentencepiece
+
+# 可选：微信窗口离线 OCR（装了才能用 Ctrl+Alt+K）
+# rapidocr-onnxruntime
+
+# 可选：首次自动下载权重（不装也能手动放 weights）
+# 内置 http 实现，无需额外依赖

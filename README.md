@@ -37,7 +37,12 @@
 2. **防骗只认几种话术**：要验证码、催转账、点链接、装软件。冒充快递/客服「加微信处理」这类认不出来。
    **别把它当安全软件**。
 3. **只判单条**：不看历史上下文，多人对话不区分说话人。
-4. **没有 Windows 悬浮窗版**：v0.1 是一个普通窗口，手动贴或读剪贴板。贴微信的悬浮窗在 v0.2。
+4. **热键我没能用机器验证**：`RegisterHotKey` 返回成功、两个热键都被本程序占住（再注册会失败），
+   但我这边注入的按键送不进交互桌面，所以「按下真的会弹卡片」这一段，需要你真人按一次确认。
+5. **OCR 只在自造的截图上验过**：把悬浮卡片截屏再 OCR 能逐字读回；真实微信聊天区的字号、
+   气泡底色、滚动位置都没试过，取舍是先把链路跑通，再拿真窗口调。
+6. **窗口定位靠类名 + 标题**：微信 3.x 类名 `WeChatMainWndForPC`、4.x 试 `WeixinMainWnd`，
+   都对不上时退回「标题含微信/WeChat 的可见大窗口」。多开或改过窗口标题会找不到。
 
 ## 快速开始
 
@@ -66,6 +71,37 @@ huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/l
 
 权重放别处也可以，设环境变量 `LE_MODEL_DIR` 指向那个目录。
 
+## 托盘版（v0.2 新增）
+
+```bat
+python lightemerge_tray.py
+```
+
+常驻托盘，三个入口：
+
+- **Ctrl+Alt+J**：读剪贴板 → 判断（在微信里选中消息 `Ctrl+C` 即可）
+- **Ctrl+Alt+K**：抓微信窗口右侧聊天区 → 离线 OCR → 判断（需要 `pip install rapidocr-onnxruntime`）
+- 托盘菜单：打开主窗 / 改关系口径（恋人、领导、客户…）/ 退出
+
+判断结果贴在你的微信窗口右边，9 秒自动收起。**判不准时不硬给动作**：把握不到 45% 就显示
+「先别急着回话，看清楚再说」，而不是照抄一个可能是错的建议。
+
+实现上只用 PySide6 + Win32 只读接口（`FindWindow` 拿窗口矩形、`RegisterHotKey` 注册热键），
+**不注入进程、不读内存、不 Hook 微信**，也没有任何 GPL 组件。
+
+首次运行会问一次要不要下载模型（约 1.4 GB），内置流式下载 + sha256 校验，失败自动换镜像
+（huggingface.co → hf-mirror.com）。下完就一直离线。
+
+打包绿色版：
+
+```bat
+pip install pyinstaller
+pyinstaller lightemerge.spec -y
+```
+
+产物在 `dist/LightEmerge判断/`，双击里面的 exe。权重不进包，首次启动自己下。
+图标位在 `assets/logo.ico`，换掉同名文件即可。
+
 ## 用法
 
 - 窗口里粘贴聊天记录，点「判断」；
@@ -75,7 +111,15 @@ huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/l
 ## 目录
 
 ```
-lite_window.py            桌面窗口（PySide6，不需要 key）
+lite_window.py            主窗口（PySide6，不需要 key）
+lightemerge_tray.py       托盘版入口（v0.2）
+app/tray_app.py           托盘 + 菜单 + 首次下载引导
+app/overlay.py            贴边悬浮卡片（低置信度改口）
+app/engine.py             推理线程（UI 不阻塞）
+app/hotkey.py             全局热键（独立 Win32 消息线程）
+app/win32_utils.py        只读窗口定位：类名 + 标题兜底
+app/weights_dl.py         权重自动下载 + sha256 校验 + 换镜像
+app/ocr.py                离线 OCR（rapidocr / Windows OCR）
 core/local_client.py      本地模型调用：一次前向出结论
 core/questions_lite.py    意图 6 分类的题干与判据
 core/lite_adapter.py      意图 → 动作 → 红灯（六行常量表，无关键词规则）
