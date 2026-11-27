@@ -188,3 +188,20 @@ CHANGELOG.md              版本变更
 ## 协议
 
 代码 MIT（见 `LICENSE`）；模型权重 Apache-2.0（见模型仓）；第三方组件许可见 `NOTICE`。
+
+---
+
+## English (short)
+
+**LightEmerge Judge** — a Windows tray app that reads a WeChat message and tells you, offline, what it probably means,
+what to do next, and whether it smells like a scam. A 0.8B model runs on your own CPU; no API key, no upload,
+no network at runtime (the only download is the model itself, once, ~1.4 GB).
+
+- Hotkeys: `Ctrl+Alt+J` (clipboard) · `Ctrl+Alt+K` (screenshot the WeChat window, offline OCR).
+  Every hotkey also has a tray-menu equivalent, so a hotkey clash never bricks the app.
+- Measured on a 13-case Chinese chat set: 8/13 fully correct, 4.6 s per call, 3.2 GB RAM (fp32);
+  bf16 cuts RAM to 2.0 GB but takes 17.5 s. Numbers and failure modes: [`docs/量化-实测.md`](docs/量化-实测.md).
+- It is honest about uncertainty: below 45% confidence it says "can't tell" instead of guessing.
+- Known limits: tone/intent is often wrong on ambiguous messages (consistently wrong, not randomly);
+  scam detection only covers a few patterns — do not use it as a security tool.
+- MIT, no GPL components. Enterprise customisation (domain fine-tuning, intranet deployment): open an issue.
