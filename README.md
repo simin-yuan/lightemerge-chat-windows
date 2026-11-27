@@ -1,153 +1,190 @@
-# LightEmerge 判断 · PC 本地离线对话判断
+<div align="center">
 
-把一段聊天记录贴进来，离线告诉你三件事：**这句话的真正意思 · 你该怎么办 · 是不是骗子话术**。
+# LightEmerge 判断
 
-- **零 API Key**：判断全在本机 CPU 上跑，0.8B 小模型，不需要显卡、不需要联网、不需要任何账号。
-- **不上传**：除首次下载权重，运行期不发任何网络请求。聊天内容留在你的机器上。
-- **看得见的不确定**：最高概率低于 45% 时，界面直接标「拿不准」，不装确定。
+**把一段微信聊天贴进来，离线告诉你：这句话到底什么意思、你该怎么回、是不是骗子话术。**
 
-这是 LightEmerge 的开源桌面端 v0.1。判断内核（LightEmerge-Decide 0.8B）在
-[simin-yuan/lightemerge-decide](https://github.com/simin-yuan/lightemerge-decide)，
-不装任何东西也能在线试：[魔搭在线 Demo](https://www.modelscope.cn/studios/ySimon/LightEmerge-Decide-08B-Demo)。
+不联网 · 不要 API Key · 不上传聊天 · 0.8B 小模型跑在自己的 CPU 上
 
-## 现在能做到什么（实测，不是宣称）
+[![License: MIT](https://img.shields.io/badge/License-MIT-2b6cb0.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v0.2.0-2f855a.svg)](../../releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4a5568.svg)](#快速开始)
+[![100% Offline](https://img.shields.io/badge/runtime-100%25%20offline-2f855a.svg)](#隐私)
+[![Zero API Key](https://img.shields.io/badge/API%20key-none-c05621.svg)](#隐私)
 
-13 条中文对话实测：8 条是开发时调过的，5 条是全新没见过的。
+<img src="docs/screenshot-card.png" width="360" alt="真实运行时的悬浮卡片">
 
-| 项 | 结果 | 说明 |
+<sub>真实运行截图（不是设计稿）：贴在你的微信窗口右侧，9 秒自动收起</sub>
+
+</div>
+
+---
+
+## 它解决什么问题
+
+微信里对方发来一句「这已经是第三次了，你自己看着办吧」——你不知道该道歉、该解释，还是该冷静一下。
+
+大模型能回答，但要联网、要上传聊天记录、要按次付钱、还得先想清楚怎么问。这个工具把这一步做成**一键**：
+选中消息 `Ctrl+C`，按 `Ctrl+Alt+J`，旁边弹一张卡：
+
+- **真正意思**：试探诉求（把握 42%）
+- **该怎么做**：先别急着回话，看清楚再说
+- **有没有诈**：疑似索要验证码 → 先别转账、别给验证码
+
+## 和别的做法比
+
+| | 云端判断服务 | 截图问豆包 / ChatGPT | **LightEmerge 判断** |
+| --- | --- | --- | --- |
+| 聊天记录去哪 | 上传到对方服务器 | 上传到对方服务器 | **留在本机，运行期零网络** |
+| 要不要 Key / 账号 | 要，还要充值 | 要登录 | **都不要** |
+| 单次成本 | 按 token 计费 | 免费额度 + 排队 | **0 元，随便问** |
+| 延迟 | 1–3 秒（取决于网络） | 3–15 秒（取决于排队） | 4.6 秒（本机 CPU 固定） |
+| 断网能不能用 | 不能 | 不能 | **能** |
+| 判断口径 | 各家黑箱 | 每次回答都不一样 | 固定提示词 + 确定性解码，**同一句话永远同一个结论** |
+| 说不准的时候 | 照样给你一个肯定句 | 照样给你一个肯定句 | **标「判不准」，不给假动作** |
+
+## 三步用起来
+
+1. **下载**：[Releases](../../releases) 里下 `LightEmerge-v0.2.0-windows-x64.zip`（约 700 MB，含运行时，不用装 Python）。
+2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
+3. **第一次会下载模型**（约 1.4 GB，国内镜像优先，右下角有进度），下完就一直离线。
+
+然后：微信里选中消息 → `Ctrl+C` → `Ctrl+Alt+J`。
+
+> 想自己改代码 / 用 Python 跑：`pip install -r requirements-lite.txt` 后 `python lightemerge_tray.py`，详见[源码运行](#源码运行)。
+
+## 隐私
+
+- 运行期**不发任何网络请求**（首次下载权重那一次除外，之后断网照常用）。
+- 不读微信进程、不注入、不 Hook、不截图上传；取微信窗口文字用的是**本机离线 OCR**（RapidOCR）。
+- 唯一的网络动作：首次下载模型（可从日志确认），下载地址是 Hugging Face / hf-mirror。
+- 判断全在 CPU：0.8B 模型，内存约 3.2 GB（fp32）/ 2.0 GB（bf16）。
+
+## 实测到什么程度（不是宣称）
+
+13 条中文对话，8 条开发时调过、5 条全新没见过。同一份代码重复跑，逐条结果完全一致（贪心解码）。
+
+| 项 | fp32（默认） | bf16（省内存） |
 | --- | --- | --- |
-| 三卡全对 | **8 / 13** | 旧题 4/8，全新 4/5；同一份代码跑三次，逐条结果完全一致 |
-| 意图判断 | **10–11 / 13** | 6 分类：推进正事 / 试探诉求 / 情感倾诉 / 轻松闲聊 / 施压推脱 / 异常套路风险 |
-| 建议动作 | 8–9 / 13 | 由意图类别的常量表推出；意图错，动作跟着错 |
-| 诈骗红灯 | **12 / 13** | 唯一漏报：冒充快递客服要求加微信处理 |
-| 速度 | 热态 **3.7–10.7 秒/条** | CPU fp32，独跑条件；首条含模型加载 24–31 秒 |
-| 内存 | 约 3 GB | 0.8B fp32 权重估算，v0.2 目标压到 1–1.5 GB |
+| 三卡全对 | **8 / 13** | 8 / 13（完全一致） |
+| 意图判断 | 10 / 13 | 10 / 13 |
+| 建议动作 | 9 / 13 | 9 / 13 |
+| 诈骗红灯 | 12 / 13 | 12 / 13 |
+| 单条耗时（均） | **4.6 秒**（2.5–7.7） | 17.5 秒 |
+| 内存峰值 | 3.2 GB | **2.0 GB** |
 
-速度这条要补一句：上面是**只有它在跑**时测的。同一台机器上再开一个模型进程，单条会掉到
-11–83 秒（实测 13 条时两个进程抢 CPU）。这不是 bug，是 CPU 推理的常态，v0.2 的量化提速就冲这个。
+其他路线的实测结论（动态 int8、ONNX、跳过词表投影）连同失败原因都在
+[`docs/量化-实测.md`](docs/量化-实测.md)：**int8 更慢更占内存还掉分，ONNX 在 16 GB 机器上没跑完，
+CPU 上 4.5 秒是这套架构的地板**——因为 `causal_conv1d` / `flash-linear-attention` 的加速内核是 GPU 专用。
 
-**刻意不做的事**：不给绿/黄/红灯。判「这句话有多需要小心」需要模型理解风险等级，实测它在那个
-是非题上的概率全挤在 0.35–0.51，等于抛硬币——画三色是假精确。红灯只在识别出骗子话术时亮。
+自行复核：`python tools/verify_1pass.py`（零 key，打印每条的意图/动作/耗时）。
 
-## 现在做不到什么（请先看完再决定要不要用）
+## 它做不到什么（先看完再决定用不用）
 
-1. **情绪语气分不清**：「这已经是第三次了，你自己看着办吧」被判成「试探诉求」，概率 0.32–0.44。
-   注意它**不是时对时错**：同一份代码重复跑，逐条结论一模一样（贪心解码，没有随机性）。
-   它错得很稳定，这才是麻烦的地方——改判据能让这四条变对，同时把另外几条弄错。
-2. **防骗只认几种话术**：要验证码、催转账、点链接、装软件。冒充快递/客服「加微信处理」这类认不出来。
-   **别把它当安全软件**。
-3. **只判单条**：不看历史上下文，多人对话不区分说话人。
-4. **热键我没能用机器验证**：`RegisterHotKey` 返回成功、两个热键都被本程序占住（再注册会失败），
-   但我这边注入的按键送不进交互桌面，所以「按下真的会弹卡片」这一段，需要你真人按一次确认。
-5. **OCR 只在自造的截图上验过**：把悬浮卡片截屏再 OCR 能逐字读回；真实微信聊天区的字号、
-   气泡底色、滚动位置都没试过，取舍是先把链路跑通，再拿真窗口调。
-6. **窗口定位靠类名 + 标题**：微信 3.x 类名 `WeChatMainWndForPC`、4.x 试 `WeixinMainWnd`，
-   都对不上时退回「标题含微信/WeChat 的可见大窗口」。多开或改过窗口标题会找不到。
+1. **情绪语气经常判歪**：「这已经是第三次了」被判成「试探诉求」，把握只有 0.32–0.44。
+   注意它**错得很稳定**——不是随机翻车，是这套判据的系统偏差，所以也不会自己变好。
+2. **防骗只认几种话术**：要验证码、催转账、点链接、装软件。冒充快递「加微信处理」这类认不出。**别当安全软件用。**
+3. **只判单条**：不看上下文，多人对话不区分谁说的。
+4. **热键我没能用机器自测**：代码里注册成功、两个组合都被占住，但我这边注入的按键送不进交互桌面——
+   「按下去真会弹卡片」这一段需要你真人按一次。热键若被别的软件占用，右键菜单里每一项也能点。
+5. **OCR 只在自造截图和悬浮卡片上验过**，真实微信字号/气泡底色/滚动位置还没调。
+6. **窗口定位靠类名 + 标题**：微信 3.x `WeChatMainWndForPC`、4.x `WeixinMainWnd`，都对不上时退回「标题含微信的可见大窗口」；多开或改过标题会找不到。
 
 ## 快速开始
+
+### 源码运行
 
 ```bat
 git clone https://github.com/simin-yuan/lightemerge-chat-windows
 cd lightemerge-chat-windows
 pip install -r requirements-lite.txt
+python lightemerge_tray.py
 ```
 
-权重（约 1.6 GB）放到 `models/lightemerge-decide-0.8b/`，该目录下需要有 `config.json` 和
-`model.safetensors`。国内推荐用魔搭：
+首次启动会问要不要下载权重（约 1.4 GB）。也可以手动放：目录里要有 `config.json` + `model.safetensors`，
+或者设 `LE_MODEL_DIR` 指过去。
 
 ```bat
+:: 国内
 pip install modelscope
 modelscope download --model ySimon/LightEmerge-Decide-0.8B --local_dir models/lightemerge-decide-0.8b
-```
 
-海外网络也可以从 Hugging Face 取同一个权重：
-
-```bat
+:: 海外
 pip install huggingface_hub
 huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/lightemerge-decide-0.8b
 ```
 
-然后双击 `一键启动.bat`，或者 `python lite_window.py`。
+只要窗口不要托盘：`python lite_window.py`（或双击 `一键启动.bat`）。
 
-权重放别处也可以，设环境变量 `LE_MODEL_DIR` 指向那个目录。
+### 托盘版怎么用
 
-## 托盘版（v0.2 新增）
+| 入口 | 作用 |
+| --- | --- |
+| `Ctrl+Alt+J` | 判剪贴板里的聊天 |
+| `Ctrl+Alt+K` | 截微信窗口右侧 → 离线 OCR → 判 |
+| 右键托盘 → 立即判断剪贴板 | 热键被占用时的等价入口 |
+| 右键托盘 → 截屏判断当前微信 | 同上 |
+| 右键托盘 → 运行模式 | fp32 极速（4.6 s / 3.2 GB）↔ bf16 省内存（17.5 s / 2.0 GB） |
+| 右键托盘 → 改关系口径 | 恋人 / 家人 / 同事 / 领导 / 客户 / 朋友 / 自定义 |
+| 右键托盘 → 打开模型目录 / 查看日志 | 排查问题用 |
 
-```bat
-python lightemerge_tray.py
-```
+日志：`%LOCALAPPDATA%\LightEmerge\lightemerge.log`
+自检：`LightEmerge判断.exe --selftest`（不开界面跑一条固定样例，打印结论后退出）
 
-常驻托盘，三个入口：
-
-- **Ctrl+Alt+J**：读剪贴板 → 判断（在微信里选中消息 `Ctrl+C` 即可）
-- **Ctrl+Alt+K**：抓微信窗口右侧聊天区 → 离线 OCR → 判断（需要 `pip install rapidocr-onnxruntime`）
-- 托盘菜单：打开主窗 / 改关系口径（恋人、领导、客户…）/ 退出
-
-判断结果贴在你的微信窗口右边，9 秒自动收起。**判不准时不硬给动作**：把握不到 45% 就显示
-「先别急着回话，看清楚再说」，而不是照抄一个可能是错的建议。
-
-实现上只用 PySide6 + Win32 只读接口（`FindWindow` 拿窗口矩形、`RegisterHotKey` 注册热键），
-**不注入进程、不读内存、不 Hook 微信**，也没有任何 GPL 组件。
-
-首次运行会问一次要不要下载模型（约 1.4 GB），内置流式下载 + sha256 校验，失败自动换镜像
-（huggingface.co → hf-mirror.com）。下完就一直离线。
-
-打包绿色版：
+## 打包
 
 ```bat
 pip install pyinstaller
 pyinstaller lightemerge.spec -y
+python scripts/slim.py           :: 减脂：删掉 QML/PDF/视频编解码等用不到的大件
+python scripts/zip_release.py v0.2.0
 ```
 
-产物在 `dist/LightEmerge判断/`，双击里面的 exe。权重不进包，首次启动自己下。
-图标位在 `assets/logo.ico`，换掉同名文件即可。
-
-## 用法
-
-- 窗口里粘贴聊天记录，点「判断」；
-- 或者勾着「自动跟随剪贴板」，在微信里选中消息 `Ctrl+C`，窗口自己出结果；
-- 命令行验收：`python tools/verify_1pass.py`（13 条测试，零 key 跑完，会打印每条的意图/动作/耗时）。
+CI 也能出包：Actions → **Release** → Run workflow → 填版本号，15 分钟左右产出一个 draft Release。
 
 ## 目录
 
 ```
-lite_window.py            主窗口（PySide6，不需要 key）
-lightemerge_tray.py       托盘版入口（v0.2）
-app/tray_app.py           托盘 + 菜单 + 首次下载引导
+lite_window.py            主窗口（PySide6）
+lightemerge_tray.py       托盘入口；带 --selftest
+app/tray_app.py           托盘 + 菜单 + 状态气泡 + 首次下载引导
 app/overlay.py            贴边悬浮卡片（低置信度改口）
-app/engine.py             推理线程（UI 不阻塞）
+app/engine.py             推理线程（UI 不阻塞，可切 dtype）
 app/hotkey.py             全局热键（独立 Win32 消息线程）
 app/win32_utils.py        只读窗口定位：类名 + 标题兜底
-app/weights_dl.py         权重自动下载 + sha256 校验 + 换镜像
-app/ocr.py                离线 OCR（rapidocr / Windows OCR）
+app/weights_dl.py         权重下载：hf-mirror 优先 → HF 兜底，逐文件 sha256
+app/ocr.py                离线 OCR（RapidOCR / Windows OCR）
 core/local_client.py      本地模型调用：一次前向出结论
 core/questions_lite.py    意图 6 分类的题干与判据
-core/lite_adapter.py      意图 → 动作 → 红灯（六行常量表，无关键词规则）
+core/lite_adapter.py      意图 → 动作 → 红灯（常量表，无关键词规则）
 core/weights.py           找权重（LE_MODEL_DIR > models/）
 core/promptfmt.py         对话 → 模型输入
 tools/verify_1pass.py     13 条验收脚本
-docs/验收-2pass.md         这一版为什么长这样：完整实验记录与失败路径
+scripts/slim.py           打包减脂（每一项都写明为什么能删）
+scripts/zip_release.py    出 release zip
+docs/量化-实测.md          四条提速路线的实测与失败原因
+docs/验收-2pass.md         这一版为什么长这样（完整实验记录）
+CHANGELOG.md              版本变更
 ```
 
 ## 为什么长这样
 
-这份代码里没有任何「看到某个词就改结论」的规则。早期版本用过词表，能把测试集从 3/8 拉到 7/8，
+代码里没有任何「看到某个词就改结论」的规则。早期版本用过词表，能把测试集从 3/8 拉到 7/8，
 但那是贴着测试句子打的补丁，第九句就穿帮——而且它把错误藏起来了，用户看到的「准确」是假的。
-现在的做法是：模型判什么就显示什么，判不准就标「拿不准」，判错就让它错在明面上。
 
-v0.2 的两条路：**量化提速**（目标 1–3 秒 / 1 GB 内）与 **贴微信悬浮窗**（截图 OCR + 贴边）。
+现在的做法：模型判什么就显示什么，判不准就标「判不准」并停止给建议，判错就让它错在明面上。
 
-企业定制（自带行业对话数据微调、内网部署、私有判据）：开一个 Issue 说明场景即可。
+本仓**不含任何 GPL 组件**（早期上游用的 `PySide6-Fluent-Widgets` 已剔除），界面只依赖 PySide6（LGPLv3，动态链接）。
+
+## 相关
+
+- 判断内核（模型 + 训练与评测）：[simin-yuan/lightemerge-decide](https://github.com/simin-yuan/lightemerge-decide)
+- 在线试（不用装）：[魔搭 Demo](https://www.modelscope.cn/studios/ySimon/LightEmerge-Decide-08B-Demo)
+- 结构源自 [jev-chat/jev-chat-windows](https://github.com/jev-chat/jev-chat-windows)（MIT），判断题思路源自 [jev-chat/jev-chat-jarvis](https://github.com/jev-chat/jev-chat-jarvis)；
+  本地引擎、题干、验收脚本是本仓独立实现，与之无运行期依赖。
+
+**企业定制**（自带行业对话数据微调、内网部署、私有判据）：开个 Issue 写清场景即可。
 
 ## 协议
 
-本仓的**代码**以 MIT 协议开源，见 `LICENSE`；**模型权重**是 Apache-2.0，条款见模型仓。上游致谢与第三方组件许可见 `NOTICE`。
-
-本仓不包含任何 GPL 组件（早期上游版本用的 PySide6-Fluent-Widgets 已不在本仓依赖里），
-界面只依赖 PySide6（LGPLv3，动态链接）。
-
-## 上游
-
-结构源自 [jev-chat/jev-chat-windows](https://github.com/jev-chat/jev-chat-windows)（MIT），
-判断题目的思路源自 [jev-chat/jev-chat-jarvis](https://github.com/jev-chat/jev-chat-jarvis)。
-本仓的本地引擎、题干、验收脚本是独立实现，与之无运行期依赖。
+代码 MIT（见 `LICENSE`）；模型权重 Apache-2.0（见模型仓）；第三方组件许可见 `NOTICE`。

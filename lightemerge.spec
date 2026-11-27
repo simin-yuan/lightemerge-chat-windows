@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""PyInstaller 打包配置：一条命令出绿色目录版（torch 体积大，别指望单文件）。
+"""PyInstaller 打包配置：一条命令出绿色目录版。
 
     pip install pyinstaller
     pyinstaller lightemerge.spec -y
+    python scripts/slim.py            # 去掉用不到的大件（约 -130 MB）
+    python scripts/zip_release.py     # 压成 release 用的 zip
 
-产物：dist/LightEmerge判断/ ，双击 LightEmerge判断.exe 即可。
-权重不进包（1.6 GB），首次启动自动下载。
+权重不进包（1.4 GB），首次启动自动下载。
 """
-import os, sys
+import os
 
 ROOT = os.path.abspath(os.getcwd())
 
@@ -19,10 +20,14 @@ a = Analysis(
            (os.path.join(ROOT, "core"), "core"),
            (os.path.join(ROOT, "app"), "app")],
     hiddenimports=["core.lite_adapter", "core.local_client", "core.promptfmt", "core.weights",
-                   "core.questions_lite", "app.tray_app", "app.overlay", "app.engine"],
+                   "core.questions_lite", "app.tray_app", "app.overlay", "app.engine",
+                   "app.hotkey", "app.win32_utils", "app.weights_dl", "app.ocr"],
     hookspath=[], hookswaitchildren=False, runtime_hooks=[],
+    # 这些要么是 Windows 专属的备用 OCR（exe 里已捆 rapidocr），要么是训练/编译期才用的东西
     excludes=["tkinter", "matplotlib", "PIL", "pandas", "scipy", "IPython", "jupyter", "pytest",
-              "torchvision", "torchaudio", "onnx", "onnxruntime"],
+              "torchvision", "torchaudio", "onnx", "onnxruntime", "winsdk", "torch.testing",
+              "torch.utils.tensorboard", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf",
+              "PySide6.QtDesigner", "PySide6.QtSql", "PySide6.QtTest"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

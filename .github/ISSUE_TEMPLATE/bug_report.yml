@@ -1,0 +1,40 @@
+name: Bug 反馈
+description: 崩了、卡住、判断结果不对
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先看一眼日志：托盘右键 →「查看日志」（`%LOCALAPPDATA%\LightEmerge\lightemerge.log`）。
+        有报错那几行贴上来，比描述快十倍。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你按了什么、看到什么、和预期差在哪
+      placeholder: 按 Ctrl+Alt+J，卡片一直显示「正在判断…」，等了 5 分钟没动静
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: 怎么运行的
+      options:
+        - exe 绿色版
+        - Python 源码跑
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 系统与内存
+      placeholder: Windows 11 23H2 / 16 GB
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志片段
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或其它

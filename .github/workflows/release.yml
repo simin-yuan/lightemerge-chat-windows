@@ -1,0 +1,49 @@
+name: Release（Windows 绿色版）
+
+# 手动触发：Actions → Release → Run workflow → 填版本号（如 v0.2.0）
+# 产出一个 zip（约 700 MB）挂到同名 Release 上。CI 里跑一遍打包需要 15 分钟左右。
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号，例如 v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 装依赖（CPU 版 torch）
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers PySide6 numpy sentencepiece rapidocr-onnxruntime pyinstaller
+
+      - name: 打包
+        run: |
+          pyinstaller lightemerge.spec -y
+          python scripts/slim.py
+
+      - name: 压成 release 资产
+        run: python scripts/zip_release.py ${{ inputs.version }}
+
+      - name: 上传到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: ${{ inputs.version }}
+          draft: true
+          files: dist/LightEmerge-${{ inputs.version }}-windows-x64.zip
+          body: |
+            下载 zip → 解压 → 双击 `LightEmerge判断/LightEmerge判断.exe`。
+            首次启动会下载模型（约 1.4 GB，只需一次，之后全离线）。

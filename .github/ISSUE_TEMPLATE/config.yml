@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 先看常见问题
+    url: https://github.com/simin-yuan/lightemerge-chat-windows#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98
+    about: 热键被占用、模型下载慢、内存占用这些，README 里都有

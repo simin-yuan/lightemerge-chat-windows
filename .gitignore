@@ -12,3 +12,9 @@ config.json
 *.safetensors
 *.gguf
 *.onnx
+
+# 打包产物
+_dist/
+dist/
+build/
+*.log

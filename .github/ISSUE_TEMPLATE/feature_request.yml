@@ -1,0 +1,25 @@
+name: 功能建议
+description: 希望它多会点什么
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scene
+    attributes:
+      label: 你在什么场景下卡住了
+      description: 先说场景，再说方案。场景比方案值钱——方案我们可以一起想。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你想到的做法（可选）
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 你更在意哪个方向
+      options:
+        - 判得更准
+        - 判得更快 / 更省内存
+        - 更好接进日常用的软件
+        - 别的平台（macOS / Linux）
+        - 其它

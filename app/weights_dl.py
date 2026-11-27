@@ -3,7 +3,9 @@
 import hashlib, os, threading
 
 REPO = "simin-yuan/LightEmerge-Decide-0.8B"
-BASES = ["https://huggingface.co", "https://hf-mirror.com"]
+# 国内镜像优先：hf-mirror 在国内多数网络下能跑满带宽，HF 直连经常卡在握手或 0.x MB/s。
+# 顺序不是偏好问题：先 HF 会让国内用户干等超时，再回退等于多等一轮。
+BASES = ["https://hf-mirror.com", "https://huggingface.co"]
 SKIP_SUFFIX = (".md", ".gitattributes")
 
 
