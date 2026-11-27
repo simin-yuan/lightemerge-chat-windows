@@ -38,10 +38,24 @@ _dir = None
 
 
 def model_dir() -> str:
-    """懒找权重：import 这个模块不该因为没放权重就炸。"""
+    """懒找权重目录：import 这个模块不该因为没放权重就炸。
+
+    GGUF 模式只需要 config.json + le-Q4_K_M.gguf，没有 model.safetensors——
+    所以这里不能直接用 weights.find()（它要求 safetensors），不然 GGUF 永远找不到目录、
+    又静默回落 fp32，看起来"跑通了"其实跑的是另一条路。
+    """
     global _dir
     if _dir is None:
-        _dir = str(find_weights())
+        env = os.environ.get("LE_MODEL_DIR")
+        if env and os.path.isdir(env):
+            _dir = env
+        else:
+            try:
+                _dir = str(find_weights())
+            except FileNotFoundError:
+                # 还没下载：给个默认落点，让调用方按"文件不存在"报错，别在 import 期炸
+                _dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "models", "lightemerge-decide-0.8b")
     return _dir
 
 

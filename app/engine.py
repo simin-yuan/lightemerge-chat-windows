@@ -19,6 +19,11 @@ class Engine(QThread):
         self._lock = threading.Lock()
         self._loaded = False
         self.dtype = os.environ.get("LE_DTYPE", "fp32")
+        try:
+            from core import lite_adapter
+            self.engine_name = getattr(lite_adapter, "ENGINE", "fp32")
+        except Exception:
+            self.engine_name = "fp32"
 
     # ---------- 外部接口 ----------
     def submit(self, text, relation):
@@ -41,15 +46,41 @@ class Engine(QThread):
         except Exception:
             pass
 
+    def set_engine(self, mode):
+        """切引擎（gguf4 / gguf12 / fp32）：卸掉旧后端、清掉已加载模型，下一次判断重建。
+
+        托盘那条路进来；切换在后台做，失败就回落 fp32 并把原因交给 UI，绝不静默。
+        """
+        try:
+            from core import lite_adapter, local_client
+            local_client._tok = None
+            local_client._model = None
+            self._loaded = False
+            self.engine_name = lite_adapter.apply_engine(mode)
+            return self.engine_name
+        except Exception as e:
+            self.engine_name = "fp32"
+            self.failed.emit(f"切换引擎失败，已回落 fp32：{type(e).__name__}: {e}")
+            return "fp32"
+
     # ---------- 线程体 ----------
     def run(self):
         import time
         try:
             from core import local_client
+            if self.engine_name == "gguf":
+                from core import gguf_client
+                gguf_client.ensure_server()      # 先起服务，加载失败的报错才落在"加载"阶段
             if not self._loaded:
-                self.loading.emit(f"正在加载模型（{self.dtype}，首次约 30 秒）…")
+                if self.engine_name == "gguf":
+                    self.loading.emit("正在启动 GGUF 服务（首次约 3 秒）…")
+                else:
+                    self.loading.emit(f"正在加载模型（{self.dtype}，首次约 30 秒）…")
                 t = time.time()
-                local_client._load()
+                if self.engine_name == "gguf":
+                    gguf_client.ensure_server()   # 服务已起，不需要 torch 权重
+                else:
+                    local_client._load()
                 self._loaded = True
                 self.ready.emit(time.time() - t)
                 self.loading.emit("")

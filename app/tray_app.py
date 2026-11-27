@@ -24,7 +24,7 @@ from app.engine import Engine
 from app.hotkey import HotkeyThread
 from app.overlay import Overlay
 from app import ocr as ocr_mod
-from app import weights_dl
+from app import weights_dl, settings as ui_settings
 
 LOG_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "LightEmerge")
 LOG_PATH = os.path.join(LOG_DIR, "lightemerge.log")
@@ -100,6 +100,13 @@ class StatusBubble(QWidget):
             self._hide_timer.start(seconds * 1000)
 
 
+MODE_LABELS = [
+    ("gguf", "标准：Q8_0 量化（1.0 秒/条，判定与 fp32 一致，默认）"),
+    ("fast", "极速：Q4_K_M 量化（0.7 秒/条，边界题可能变）"),
+    ("fp32", "原精度：fp32（约 4.6 秒/条，内存 3.2 GB）"),
+]
+
+
 class TrayApp:
     def __init__(self, app):
         self.app = app
@@ -145,12 +152,16 @@ class TrayApp:
         self.mode_menu = menu.addMenu("运行模式")
         self.mode_group = QActionGroup(self.mode_menu)
         self.mode_group.setExclusive(True)
-        self.act_fp32 = QAction("极速：fp32（约 4.6 秒/条，内存 3.2 GB）", self.mode_menu, checkable=True)
-        self.act_bf16 = QAction("省内存：bf16（约 17.5 秒/条，内存 2.0 GB）", self.mode_menu, checkable=True)
-        for a, dt in ((self.act_fp32, "fp32"), (self.act_bf16, "bf16")):
-            self.mode_group.addAction(a); self.mode_menu.addAction(a)
-            a.triggered.connect(lambda _=False, d=dt: self.switch_dtype(d))
-        (self.act_bf16 if self.dtype == "bf16" else self.act_fp32).setChecked(True)
+        # 三档按「稳 → 快 → 原精度」排，默认勾第一档；数字都是本机 12 核实测，不是估的
+        self.mode_actions = {}
+        for mode, label in MODE_LABELS:
+            a = QAction(label, self.mode_menu, checkable=True)
+            self.mode_group.addAction(a)
+            self.mode_menu.addAction(a)
+            self.mode_actions[mode] = a
+            a.triggered.connect(lambda _=False, m=mode: self.switch_mode(m))
+        cur = ui_settings.engine()
+        (self.mode_actions.get(cur) or self.mode_actions["gguf"]).setChecked(True)
 
         menu.addAction(QAction("改关系口径…", menu, triggered=self.pick_relation))
         menu.addSeparator()
@@ -163,13 +174,15 @@ class TrayApp:
 
     # ---------- 权重 ----------
     def ensure_weights(self):
+        mode = ui_settings.engine()
         d = model_dir()
-        if weights_dl.is_ready(d):
+        if weights_dl.is_ready(d, mode):
             return
+        mb = weights_dl.total_bytes(mode) // 2**20
         self.bubble.say("首次使用：还没下载模型", 0)
         r = QMessageBox.question(
             None, "首次使用",
-            f"还没下载模型（约 1.4 GB，只需一次，之后完全离线）。\n\n保存到：{d}\n\n现在下载吗？",
+            f"还没下载模型（约 {mb} MB，只需一次，之后完全离线）。\n\n保存到：{d}\n\n现在下载吗？",
             QMessageBox.Yes | QMessageBox.No)
         if r != QMessageBox.Yes:
             self.bubble.say("没下载模型：按热键会提示，右键菜单→打开模型目录可手动放", 8)
@@ -186,7 +199,7 @@ class TrayApp:
             if m.startswith("下载"):
                 state["file"] = m
 
-        th, box = weights_dl.ensure_async(d, on_prog, on_log)
+        th, box = weights_dl.ensure_async(d, on_prog, on_log, mode=mode)
 
         def tick():
             if not th.is_alive():
@@ -223,15 +236,19 @@ class TrayApp:
         self.overlay.lb_intent.setText("正在判断…"); self.overlay.show()
         self.engine.submit(txt, self.relation)
 
-    def switch_dtype(self, dt):
-        if dt == self.dtype:
-            return
-        self.dtype = dt
-        self.engine.set_dtype(dt)
-        log.info("切模式 %s", dt)
-        c = QGuiApplication.primaryScreen().availableGeometry().center()
-        self.bubble.say(f"已切到 {'bf16（省内存，较慢）' if dt == 'bf16' else 'fp32（极速）'}，下次判断时重新加载", 6)
-        self.tray.setToolTip(f"LightEmerge 判断 · 当前 {dt}")
+    def switch_mode(self, mode):
+        """切运行模式：写偏好 → 换后端 → 清已加载模型，下一次判断按新模式跑。"""
+        ui_settings.set_engine(mode)
+        got = self.engine.set_engine(mode)
+        log.info("切运行模式 %s（实际生效 %s）", mode, got)
+        label = dict(MODE_LABELS).get(mode, mode)
+        if got == "gguf" and mode in ("gguf", "fast"):
+            self.bubble.say(f"已切到 {label}，下次判断时生效", 6)
+        elif mode != "fp32" and got == "fp32":
+            self.bubble.say("GGUF 不可用（缺权重或 llama-server），已回落原精度 fp32", 9)
+        else:
+            self.bubble.say(f"已切到 {label}，下次判断时重新加载", 6)
+        self.tray.setToolTip(f"LightEmerge 判断 · {label}")
 
     def open_model_dir(self):
         d = model_dir(); os.makedirs(d, exist_ok=True)

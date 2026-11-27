@@ -18,3 +18,6 @@ _dist/
 dist/
 build/
 *.log
+
+# llama.cpp 运行库由 scripts/fetch_llama.py 取，不入库
+llama/

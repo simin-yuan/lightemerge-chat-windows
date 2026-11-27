@@ -18,7 +18,9 @@ a = Analysis(
     binaries=[],
     datas=[(os.path.join(ROOT, "assets"), "assets"),
            (os.path.join(ROOT, "core"), "core"),
-           (os.path.join(ROOT, "app"), "app")],
+           (os.path.join(ROOT, "app"), "app")]
+          + ([(os.path.join(ROOT, "llama"), "llama")]
+             if os.path.isdir(os.path.join(ROOT, "llama")) else []),
     hiddenimports=["core.lite_adapter", "core.local_client", "core.promptfmt", "core.weights",
                    "core.questions_lite", "app.tray_app", "app.overlay", "app.engine",
                    "app.hotkey", "app.win32_utils", "app.weights_dl", "app.ocr"],

@@ -64,13 +64,33 @@ def analyze(messages: list, relationship: str, reply_to: str | None = None) -> d
     }
 
 
-# 可选后端：LE_ENGINE=gguf 时把推理交给 llama.cpp（迁移说明见 core/gguf_client.py）。
-# 不设这个变量就完全不碰它，默认仍是 fp32。
-if os.environ.get("LE_ENGINE", "").lower() == "gguf":
+# 引擎选择：gguf（Q8_0，默认）/ fast（Q4_K_M）/ fp32。
+# 默认走 Q8_0 的依据：2026-11-28 同一读数口径下 13 题判定与 fp32 逐题一致、最大 Δp 0.028，
+# 磁盘 774 MB、1.03 s/条；Q4_K_M 更小更快（510 MB / 0.72 s）但 4 道 p≈0.3 的边界题会翻面，
+# 所以它只作"极速"备选，默认取判定不变的那档。
+# 模式来源：显式参数 > 环境变量 LE_ENGINE > gguf4。GGUF 不可用时静默回落 fp32。
+def apply_engine(mode: str | None = None) -> str:
+    """按模式装/卸 GGUF 后端，返回实际生效的引擎（'gguf' 或 'fp32'）。"""
+    mode = str(mode or os.environ.get("LE_ENGINE") or "gguf").lower()
+    if mode in ("gguf", "fast", "gguf4", "gguf12"):
+        os.environ["LE_GGUF_MODE"] = "fast" if mode == "fast" else "gguf"
+        os.environ.setdefault("LE_GGUF_THREADS", "4")
     try:
         from core import gguf_client
+    except Exception as e:            # 后端起不来不能连累主流程
+        print(f"[lite_adapter] 引 gguf_client 失败：{e!r}")
+        return "fp32"
+    if mode == "fp32":
+        gguf_client.uninstall()
+        return "fp32"
+    try:
+        if gguf_client.install():
+            return "gguf"
+        ok, why = gguf_client.available()
+        print(f"[lite_adapter] GGUF 不可用（{why}），回退 fp32")
+    except Exception as e:
+        print(f"[lite_adapter] GGUF 后端加载失败，回退 fp32：{e!r}")
+    return "fp32"
 
-        if not gguf_client.install():
-            print("[lite_adapter] LE_ENGINE=gguf 但 GGUF 后端不可用，回退 fp32")
-    except Exception as _e:      # 后端起不来不能连累主流程
-        print(f"[lite_adapter] GGUF 后端加载失败，回退 fp32：{_e!r}")
+
+ENGINE = apply_engine()

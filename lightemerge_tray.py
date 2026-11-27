@@ -25,9 +25,9 @@ def selftest(text):
     def on_res(r):
         got["r"] = r
         it = r["answers"]["true_intent"]
-        print("SELFTEST_OK intent=%s p=%.2f act=%s red=%s" % (
-            it["choice"], it["confidence"], r["answers"]["best_action"]["choice"],
-            bool(r.get("scam_alert"))), flush=True)
+        print("SELFTEST_OK engine=%s intent=%s p=%.2f act=%s red=%s" % (
+            getattr(eng, "engine_name", "?"), it["choice"], it["confidence"],
+            r["answers"]["best_action"]["choice"], bool(r.get("scam_alert"))), flush=True)
         app.quit()
 
     def on_fail(m):
@@ -86,11 +86,17 @@ def fetch_weights() -> int:
             say(f"进度 {pct}%  ({done / 2**20:.0f}/{total / 2**20:.0f} MB)")
 
     try:
-        weights_dl.ensure(d, on_prog, say)
+        from app import settings as _ui_settings
+        mode = str(os.environ.get("LE_ENGINE") or _ui_settings.engine()).lower()
+    except Exception:
+        mode = "fp32"
+    say(f"模式 {mode}，清单 {weights_dl.total_bytes(mode) // 2**20} MB")
+    try:
+        weights_dl.ensure(d, on_prog, say, mode=mode)
     except Exception as e:
         say(f"FETCH_FAIL {type(e).__name__}: {e}")
         return 2
-    ok, tot, bad = weights_dl.verify_all(d, on_log=say)
+    ok, tot, bad = weights_dl.verify_all(d, on_log=say, mode=mode)
     say(f"FETCH_RESULT {ok}/{tot} {bad}")
     return 0 if ok == tot else 3
 
@@ -102,5 +108,12 @@ if __name__ == "__main__":
         i = sys.argv.index("--selftest")
         sample = sys.argv[i + 1] if len(sys.argv) > i + 1 else "这已经是第三次了，你自己看着办吧。"
         sys.exit(selftest(sample))
+    # 偏好里的引擎模式要在 import 推理层之前落到环境变量上：lite_adapter 是 import 时选后端的
+    if not os.environ.get("LE_ENGINE"):
+        try:
+            from app import settings as _ui_settings
+            os.environ["LE_ENGINE"] = _ui_settings.engine()
+        except Exception:
+            pass
     from app.tray_app import main
     main()

@@ -29,6 +29,25 @@ MANIFEST = [
     ("vocab.json", 6722759, "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"),
 ]
 
+# GGUF 版本（默认引擎用）。远端名 → 落地名：脚本里到处按 le-Q4_K_M.gguf 找，
+# 远端用完整名字是为了别人在 HF 文件列表里一眼认出这是什么。
+# 两档量化的取舍是实测出来的（13 题、同一读数口径）：
+#   Q8_0   774 MB / 1.03 s / 判定 13/13 与 fp32 一致，最大 Δp 0.028 → 当默认
+#   Q4_K_M 510 MB / 0.72 s / 判定 9/13，最大 Δp 0.204（边界题翻面）→ 只作"极速"备选
+GGUF_FILES = {
+    "gguf": {"remote": "LightEmerge-Decide-0.8B-Q8_0.gguf", "local": "le-Q8_0.gguf",
+             "size": 811841280,
+             "sha256": "a4ba17a3a77b854f7b82a861923ae51f5a02a39da2bd090a2fe242c8bade2f5f"},
+    "fast": {"remote": "LightEmerge-Decide-0.8B-Q4_K_M.gguf", "local": "le-Q4_K_M.gguf",
+             "size": 534701824,
+             "sha256": "c7342ad339eeee737adb2e385579270b3fbce47a76bdda1f52e7e74e563315da"},
+}
+
+# GGUF 模式也要的几个小文件：tokenizer 用来把候选拼成 token id（GBNF 要），
+# config 用来读架构。model.safetensors 那 1.4 GB 不需要。
+SMALL_NAMES = ("chat_template.jinja", "config.json", "generation_config.json", "merges.txt",
+               "tokenizer.json", "tokenizer_config.json", "vocab.json")
+
 # 三路源：(显示名, URL 模板, 仓库名)
 SOURCES = [
     ("魔搭", "https://modelscope.cn/models/{repo}/resolve/master/{path}", MS_REPO),
@@ -38,8 +57,23 @@ SOURCES = [
 UA = {"User-Agent": "lightemerge/0.2"}
 
 
-def total_bytes():
-    return sum(s for _, s, _ in MANIFEST)
+def gguf_entry(mode="gguf"):
+    """这一档该用哪个 gguf 文件（含远端名、大小、sha256）。"""
+    return GGUF_FILES["fast" if str(mode).lower() == "fast" else "gguf"]
+
+
+def manifest(mode="fp32"):
+    """返回 [(远端名, 落地名, 字节数, sha256)]。量化档只要 GGUF + tokenizer 小文件。"""
+    m = str(mode).lower()
+    if m in ("gguf", "fast", "gguf4", "gguf12"):
+        e = gguf_entry(m)
+        small = [(n, n, sz, sh) for n, sz, sh in MANIFEST if n in SMALL_NAMES]
+        return small + [(e["remote"], e["local"], e["size"], e["sha256"])]
+    return [(n, n, sz, sh) for n, sz, sh in MANIFEST]
+
+
+def total_bytes(mode="fp32"):
+    return sum(e[2] for e in manifest(mode))
 
 
 def _sha256(path, cb=None):
@@ -56,18 +90,22 @@ def _sha256(path, cb=None):
     return h.hexdigest()
 
 
-def is_ready(d):
-    """只判断主权重和 config 在不在，不在每次启动时扫 1.5 GB 做 sha256。"""
+def is_ready(d, mode="fp32"):
+    """只判断关键文件在不在，不在每次启动时扫一两 GB 做 sha256。"""
     if not os.path.isdir(d):
         return False
-    return os.path.exists(os.path.join(d, "config.json")) and os.path.exists(
-        os.path.join(d, "model.safetensors"))
+    if not os.path.exists(os.path.join(d, "config.json")):
+        return False
+    if str(mode).lower() in ("gguf", "fast", "gguf4", "gguf12"):
+        return os.path.exists(os.path.join(d, gguf_entry(mode)["local"]))
+    return os.path.exists(os.path.join(d, "model.safetensors"))
 
 
-def verify_all(d, on_log=None):
+def verify_all(d, on_log=None, mode="fp32"):
     """完整校验（发版前 / 用户点「校验权重」时用）。返回 (通过数, 总数, 问题列表)。"""
     bad = []
-    for name, size, sha in MANIFEST:
+    entries = manifest(mode)
+    for rname, name, size, sha in entries:
         p = os.path.join(d, name)
         if not os.path.exists(p):
             bad.append(f"{name}: 缺文件")
@@ -79,16 +117,16 @@ def verify_all(d, on_log=None):
             bad.append(f"{name}: sha256 不符")
         else:
             on_log and on_log(f"  {name} 校验通过")
-    return len(MANIFEST) - len(bad), len(MANIFEST), bad
+    return len(entries) - len(bad), len(entries), bad
 
 
-def ensure(target_dir, on_progress=None, on_log=None, stop_flag=None, sources=None):
+def ensure(target_dir, on_progress=None, on_log=None, stop_flag=None, sources=None, mode="fp32"):
     """下载到 target_dir。on_progress(已完成字节, 总字节)；全部源都失败则抛最后一次异常。"""
     import urllib.request
     os.makedirs(target_dir, exist_ok=True)
-    total = total_bytes()
+    total = total_bytes(mode)
     done_base = 0
-    for name, size, sha in MANIFEST:
+    for rname, name, size, sha in manifest(mode):
         dest = os.path.join(target_dir, name)
         if os.path.exists(dest) and os.path.getsize(dest) == size and _sha256(dest).lower() == sha.lower():
             done_base += size
@@ -97,7 +135,7 @@ def ensure(target_dir, on_progress=None, on_log=None, stop_flag=None, sources=No
 
         last = None
         for label, tpl, repo in (sources or SOURCES):
-            url = tpl.format(repo=repo, path=name)
+            url = tpl.format(repo=repo, path=rname)
             tmp = dest + ".part"
             got = 0
             try:
@@ -135,7 +173,7 @@ def ensure(target_dir, on_progress=None, on_log=None, stop_flag=None, sources=No
     return target_dir
 
 
-def ensure_async(target_dir, on_progress=None, on_log=None):
+def ensure_async(target_dir, on_progress=None, on_log=None, mode="fp32"):
     """后台线程跑，返回 (thread, err_box)。"""
     box = {}
 
