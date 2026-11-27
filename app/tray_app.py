@@ -31,13 +31,20 @@ LOG_PATH = os.path.join(LOG_DIR, "lightemerge.log")
 
 
 def setup_log():
+    """自己给具名 logger 挂 handler。
+
+    不用 basicConfig：只要之前有任何一个库动过 root logger，basicConfig 就是空操作，
+    结果是「日志菜单能打开、里面一个字都没有」——这比没有日志更误导人（打包版实测踩过）。
+    """
     os.makedirs(LOG_DIR, exist_ok=True)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(message)s",
-        handlers=[logging.FileHandler(LOG_PATH, encoding="utf-8")],
-    )
-    return logging.getLogger("lightemerge")
+    lg = logging.getLogger("lightemerge")
+    lg.setLevel(logging.INFO)
+    lg.propagate = False
+    if not lg.handlers:
+        h = logging.FileHandler(LOG_PATH, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        lg.addHandler(h)
+    return lg
 
 
 log = setup_log()
@@ -104,6 +111,7 @@ class TrayApp:
         self.engine.loading.connect(lambda m: self.bubble.say(m))
         self.engine.ready.connect(lambda s: log.info("模型加载完成 %.1fs", s))
 
+        self.dtype = self.engine.dtype          # 建菜单时要用到，必须先于 _build_menu
         self.tray = QSystemTrayIcon(app_icon(), app)
         self.tray.setToolTip("LightEmerge 判断 · Ctrl+Alt+J 判剪贴板 / Ctrl+Alt+K 判微信窗口")
         self.tray.setContextMenu(self._build_menu())
@@ -117,7 +125,6 @@ class TrayApp:
 
         self.relation = "自定义"
         self.main_win = None
-        self.dtype = self.engine.dtype
         self.hk = HotkeyThread([(1, 0x4A), (2, 0x4B)])
         self.hk.triggered.connect(self._on_hotkey)
         self.hk.failed.connect(self._on_hotkey_failed)
@@ -288,7 +295,11 @@ def main():
     QApplication.setQuitOnLastWindowClosed(False)
     app = QApplication(sys.argv)
     app.setApplicationName("LightEmerge 判断")
-    TrayApp(app)
+    try:
+        TrayApp(app)
+    except Exception:
+        log.exception("启动失败")
+        raise
     sys.exit(app.exec())
 
 

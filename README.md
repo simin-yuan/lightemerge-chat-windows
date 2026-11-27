@@ -45,7 +45,7 @@
 
 ## 三步用起来
 
-1. **下载**：[Releases](../../releases) 里下 `LightEmerge-v0.2.0-windows-x64.zip`（约 700 MB，含运行时，不用装 Python）。
+1. **下载**：[Releases](../../releases) 里下 `LightEmerge-v0.2.0-windows-x64.zip`（约 260 MB，含运行时，不用装 Python）。
 2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
 3. **第一次会下载模型**（约 1.4 GB，国内镜像优先，右下角有进度），下完就一直离线。
 

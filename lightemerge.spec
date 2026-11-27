@@ -25,7 +25,7 @@ a = Analysis(
     hookspath=[], hookswaitchildren=False, runtime_hooks=[],
     # 这些要么是 Windows 专属的备用 OCR（exe 里已捆 rapidocr），要么是训练/编译期才用的东西
     excludes=["tkinter", "matplotlib", "PIL", "pandas", "scipy", "IPython", "jupyter", "pytest",
-              "torchvision", "torchaudio", "onnx", "onnxruntime", "winsdk", "torch.testing",
+              "torchvision", "torchaudio", "onnx", "onnxruntime", "winsdk",  # 注意：torch.testing 不能排除，transformers 运行期会 import 它
               "torch.utils.tensorboard", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf",
               "PySide6.QtDesigner", "PySide6.QtSql", "PySide6.QtTest"],
     noarchive=False,

@@ -2,7 +2,7 @@
 
 | 我要 | 下这个 |
 | --- | --- |
-| Windows 10/11，开箱用 | `LightEmerge-v0.2.0-windows-x64.zip`（约 700 MB，含运行时，不用装 Python） |
+| Windows 10/11，开箱用 | `LightEmerge-v0.2.0-windows-x64.zip`（约 260 MB，含运行时，不用装 Python） |
 | 自己有 Python 环境 | 直接 `pip install -r requirements-lite.txt` 跑源码，不用下 zip |
 
 解压 → 双击 `LightEmerge判断/LightEmerge判断.exe` → 托盘出现图标。首次启动下载模型（约 1.4 GB，国内镜像优先，

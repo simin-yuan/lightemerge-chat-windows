@@ -1,7 +1,7 @@
 name: Release（Windows 绿色版）
 
 # 手动触发：Actions → Release → Run workflow → 填版本号（如 v0.2.0）
-# 产出一个 zip（约 700 MB）挂到同名 Release 上。CI 里跑一遍打包需要 15 分钟左右。
+# 产出一个 zip（约 260 MB）挂到同名 Release 上。CI 里跑一遍打包需要 15 分钟左右。
 on:
   workflow_dispatch:
     inputs:
