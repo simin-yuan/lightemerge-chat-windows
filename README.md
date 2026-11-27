@@ -47,7 +47,7 @@
 
 ## 三步用起来
 
-1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.3.0-windows-x64.zip`（约 280 MB，含运行时和 llama.cpp，不用装 Python）。
+1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.3.0-windows-x64.zip`（约 292 MB，含运行时和 llama.cpp，不用装 Python）。
 2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
 3. **第一次会下载模型**（约 803 MB 的 Q8_0 量化版，国内镜像优先，右下角有进度），下完就一直离线。
    想要更小更快的 Q4_K_M（539 MB）或未量化的原精度（1.5 GB），托盘右键 → 运行模式里切。
