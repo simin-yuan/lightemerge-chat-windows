@@ -1,0 +1,36 @@
+LightEmerge 判断 · PC 本地离线对话判断
+Copyright (c) 2026 LightEmerge Ltd. (Simin Yuan)
+
+本项目以 MIT 协议开源（见 LICENSE）。
+
+## 上游致谢
+
+本仓的工程结构（窗口布局、剪贴板跟随、启动脚本思路）源自：
+
+  jev-chat-windows  https://github.com/jev-chat/jev-chat-windows
+  Copyright (c) 2026 rezoch340 and the jev-chat contributors  (MIT)
+
+判断题目「意图 / 动作」的设计思路源自：
+
+  jev-chat-jarvis   https://github.com/jev-chat/jev-chat-jarvis
+  Copyright (c) Finderchangchang and the jev-chat contributors
+
+本仓的本地推理引擎、中文题干与判据、验收脚本为独立实现，运行时不依赖上述项目，
+也不需要它们的任何 API。
+
+## 第三方组件
+
+| 组件 | 许可证 | 用途 |
+| --- | --- | --- |
+| PySide6 | LGPLv3 | 桌面窗口（动态链接） |
+| transformers | Apache-2.0 | 加载本地权重 |
+| PyTorch | BSD-3-Clause | 推理 |
+| modelscope | Apache-2.0 | 可选，下载权重 |
+
+**不含 GPL 组件**：早期上游发布包里打包的 PySide6-Fluent-Widgets（GPLv3）不在本仓依赖中，
+本仓界面只用 PySide6 原生控件，因此本仓的 MIT 授权对全部源码成立。
+
+## 模型权重
+
+权重不在本仓内。LightEmerge-Decide 0.8B 的许可与使用条款见模型仓：
+https://github.com/simin-yuan/lightemerge-decide

@@ -1,0 +1,6 @@
+# 只需要这几样，全部 CPU 可跑。GPU 不是必须的。
+torch>=2.2
+transformers>=4.40
+PySide6>=6.6
+numpy
+sentencepiece

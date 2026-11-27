@@ -1,0 +1,95 @@
+# LightEmerge 判断 · PC 本地离线对话判断
+
+把一段聊天记录贴进来，离线告诉你三件事：**这句话的真正意思 · 你该怎么办 · 是不是骗子话术**。
+
+- **零 API Key**：判断全在本机 CPU 上跑，0.8B 小模型，不需要显卡、不需要联网、不需要任何账号。
+- **不上传**：除首次下载权重，运行期不发任何网络请求。聊天内容留在你的机器上。
+- **看得见的不确定**：最高概率低于 45% 时，界面直接标「拿不准」，不装确定。
+
+这是 LightEmerge 的开源桌面端 v0.1。判断内核（LightEmerge-Decide 0.8B）在
+[simin-yuan/lightemerge-decide](https://github.com/simin-yuan/lightemerge-decide)。
+
+## 现在能做到什么（实测，不是宣称）
+
+13 条中文对话实测：8 条是开发时调过的，5 条是全新没见过的。
+
+| 项 | 结果 | 说明 |
+| --- | --- | --- |
+| 三卡全对 | **8 / 13** | 旧题 4–5/8，全新 3–4/5（两次运行互有胜负） |
+| 意图判断 | **10–11 / 13** | 6 分类：推进正事 / 试探诉求 / 情感倾诉 / 轻松闲聊 / 施压推脱 / 异常套路风险 |
+| 建议动作 | 8–9 / 13 | 由意图类别的常量表推出；意图错，动作跟着错 |
+| 诈骗红灯 | **12 / 13** | 唯一漏报：冒充快递客服要求加微信处理 |
+| 速度 | 热态 **3.7–10.7 秒/条** | CPU fp32，首条含模型加载 24–31 秒 |
+| 内存 | 约 3 GB | 0.8B fp32 权重估算，v0.2 目标压到 1–1.5 GB |
+
+**刻意不做的事**：不给绿/黄/红灯。判「这句话有多需要小心」需要模型理解风险等级，实测它在那个
+是非题上的概率全挤在 0.35–0.51，等于抛硬币——画三色是假精确。红灯只在识别出骗子话术时亮。
+
+## 现在做不到什么（请先看完再决定要不要用）
+
+1. **情绪语气分不清**：同一句话两次跑结论会翻（「这已经是第三次了」一次判试探、一次判施压），
+   置信度普遍 0.27–0.60。这不是可用性缺陷，是这个规模的能力边界。
+2. **防骗只认几种话术**：要验证码、催转账、点链接、装软件。冒充快递/客服「加微信处理」这类认不出来。
+   **别把它当安全软件**。
+3. **只判单条**：不看历史上下文，多人对话不区分说话人。
+4. **没有 Windows 悬浮窗版**：v0.1 是一个普通窗口，手动贴或读剪贴板。贴微信的悬浮窗在 v0.2。
+
+## 快速开始
+
+```bat
+git clone https://github.com/simin-yuan/lightemerge-chat-windows
+cd lightemerge-chat-windows
+pip install -r requirements-lite.txt
+```
+
+权重（约 1.6 GB）放到 `models/lightemerge-decide-0.8b/`，该目录下需要有 `config.json` 和
+`model.safetensors`。国内推荐用魔搭：
+
+```bat
+pip install modelscope
+modelscope download --model ySimon/LightEmerge-Decide-0.8B --local_dir models/lightemerge-decide-0.8b
+```
+
+然后双击 `一键启动.bat`，或者 `python lite_window.py`。
+
+权重放别处也可以，设环境变量 `LE_MODEL_DIR` 指向那个目录。
+
+## 用法
+
+- 窗口里粘贴聊天记录，点「判断」；
+- 或者勾着「自动跟随剪贴板」，在微信里选中消息 `Ctrl+C`，窗口自己出结果；
+- 命令行验收：`python tools/verify_1pass.py`（13 条测试，零 key 跑完，会打印每条的意图/动作/耗时）。
+
+## 目录
+
+```
+lite_window.py            桌面窗口（PySide6，不需要 key）
+core/local_client.py      本地模型调用：一次前向出结论
+core/questions_lite.py    意图 6 分类的题干与判据
+core/lite_adapter.py      意图 → 动作 → 红灯（六行常量表，无关键词规则）
+core/weights.py           找权重（LE_MODEL_DIR > models/）
+core/promptfmt.py         对话 → 模型输入
+tools/verify_1pass.py     13 条验收脚本
+docs/验收-2pass.md         这一版为什么长这样：完整实验记录与失败路径
+```
+
+## 为什么长这样
+
+这份代码里没有任何「看到某个词就改结论」的规则。早期版本用过词表，能把测试集从 3/8 拉到 7/8，
+但那是贴着测试句子打的补丁，第九句就穿帮——而且它把错误藏起来了，用户看到的「准确」是假的。
+现在的做法是：模型判什么就显示什么，判不准就标「拿不准」，判错就让它错在明面上。
+
+v0.2 的两条路：**量化提速**（目标 1–3 秒 / 1 GB 内）与 **贴微信悬浮窗**（截图 OCR + 贴边）。
+
+## 协议
+
+本项目以 MIT 协议开源，见 `LICENSE`。上游致谢与第三方组件许可见 `NOTICE`。
+
+本仓不包含任何 GPL 组件（早期上游版本用的 PySide6-Fluent-Widgets 已不在本仓依赖里），
+界面只依赖 PySide6（LGPLv3，动态链接）。
+
+## 上游
+
+结构源自 [jev-chat/jev-chat-windows](https://github.com/jev-chat/jev-chat-windows)（MIT），
+判断题目的思路源自 [jev-chat/jev-chat-jarvis](https://github.com/jev-chat/jev-chat-jarvis)。
+本仓的本地引擎、题干、验收脚本是独立实现，与之无运行期依赖。

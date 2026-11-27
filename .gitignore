@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+
+# 权重与个人配置不进仓库
+models/
+config.json
+*.safetensors
+*.gguf
+*.onnx
