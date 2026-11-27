@@ -7,7 +7,8 @@
 - **看得见的不确定**：最高概率低于 45% 时，界面直接标「拿不准」，不装确定。
 
 这是 LightEmerge 的开源桌面端 v0.1。判断内核（LightEmerge-Decide 0.8B）在
-[simin-yuan/lightemerge-decide](https://github.com/simin-yuan/lightemerge-decide)。
+[simin-yuan/lightemerge-decide](https://github.com/simin-yuan/lightemerge-decide)，
+不装任何东西也能在线试：[魔搭在线 Demo](https://www.modelscope.cn/studios/ySimon/LightEmerge-Decide-08B-Demo)。
 
 ## 现在能做到什么（实测，不是宣称）
 
@@ -50,6 +51,13 @@ pip install modelscope
 modelscope download --model ySimon/LightEmerge-Decide-0.8B --local_dir models/lightemerge-decide-0.8b
 ```
 
+海外网络也可以从 Hugging Face 取同一个权重：
+
+```bat
+pip install huggingface_hub
+huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/lightemerge-decide-0.8b
+```
+
 然后双击 `一键启动.bat`，或者 `python lite_window.py`。
 
 权重放别处也可以，设环境变量 `LE_MODEL_DIR` 指向那个目录。
@@ -81,9 +89,11 @@ docs/验收-2pass.md         这一版为什么长这样：完整实验记录与
 
 v0.2 的两条路：**量化提速**（目标 1–3 秒 / 1 GB 内）与 **贴微信悬浮窗**（截图 OCR + 贴边）。
 
+企业定制（自带行业对话数据微调、内网部署、私有判据）：开一个 Issue 说明场景即可。
+
 ## 协议
 
-本项目以 MIT 协议开源，见 `LICENSE`。上游致谢与第三方组件许可见 `NOTICE`。
+本仓的**代码**以 MIT 协议开源，见 `LICENSE`；**模型权重**是 Apache-2.0，条款见模型仓。上游致谢与第三方组件许可见 `NOTICE`。
 
 本仓不包含任何 GPL 组件（早期上游版本用的 PySide6-Fluent-Widgets 已不在本仓依赖里），
 界面只依赖 PySide6（LGPLv3，动态链接）。
