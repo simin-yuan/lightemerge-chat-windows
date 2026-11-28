@@ -18,7 +18,7 @@
 
 <sub>真实运行截图（不是设计稿）：贴在你的微信窗口右侧，9 秒自动收起</sub>
 
-### [⬇ 下载 v0.4.0（Windows，约 130 MB，解压即用）](../../releases/latest)
+### [⬇ 下载 v0.4.0（Windows，138 MB，解压即用）](../../releases/latest)
 
 </div>
 
@@ -49,7 +49,7 @@
 
 ## 三步用起来
 
-1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.4.0-windows-x64.zip`（约 130 MB，含运行时、llama.cpp 和离线 OCR，不用装 Python）。
+1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.4.0-windows-x64.zip`（138 MB，含运行时、llama.cpp 和离线 OCR，不用装 Python）。
 2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
 3. **第一次会下载模型**（约 803 MB 的 Q8_0 量化版，国内镜像优先，右下角有进度），下完就一直离线。
    想要更小更快的 Q4_K_M（539 MB）或未量化的原精度（1.5 GB），托盘右键 → 运行模式里切。
@@ -165,7 +165,7 @@ huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/l
 ```bat
 pip install pyinstaller
 python scripts/fetch_llama.py     :: 取 llama.cpp 运行库（47 MB，不入库）
-pyinstaller lightemerge-lite.spec --noconfirm --clean   :: 轻装版（约 130 MB，只带 GGUF + OCR）
+pyinstaller lightemerge-lite.spec --noconfirm --clean   :: 轻装版（138 MB，只带 GGUF + OCR）
 pyinstaller lightemerge.spec --noconfirm --clean        :: 完整版（多 378 MB torch，多一档 fp32）
 python scripts/slim.py            :: 减脂：删掉 QML/PDF/视频编解码等用不到的大件
 python scripts/zip_release.py v0.4.0
