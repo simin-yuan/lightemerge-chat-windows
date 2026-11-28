@@ -28,6 +28,18 @@ try:
 except ImportError:
     from weights import find as find_weights
 
+def fp32_available() -> bool:
+    """轻装版把 torch 砍掉了，这时"原精度"这一档不该出现在菜单里。
+
+    这里只在被调用时探一次导入，不在模块顶层 import——否则轻装版连启动都起不来。
+    """
+    try:
+        import torch  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 # 极速模式保留的题（其余题按保守默认值补齐，保证 answers 键齐全）
 FAST_KEYS = ("literal_question", "true_intent", "best_action")
 

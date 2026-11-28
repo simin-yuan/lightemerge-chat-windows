@@ -24,6 +24,15 @@ class Engine(QThread):
             self.engine_name = getattr(lite_adapter, "ENGINE", "fp32")
         except Exception:
             self.engine_name = "fp32"
+        # 轻装版没打 torch：fp32 这一档不存在。启动时就换成 gguf，别等用户按下热键才炸。
+        from core.local_client import fp32_available
+        self.has_fp32 = fp32_available()
+        if self.engine_name == "fp32" and not self.has_fp32:
+            try:
+                from core import lite_adapter
+                self.engine_name = lite_adapter.apply_engine("gguf")
+            except Exception:
+                pass
 
     # ---------- 外部接口 ----------
     def submit(self, text, relation):
@@ -66,6 +75,10 @@ class Engine(QThread):
     # ---------- 线程体 ----------
     def run(self):
         import time
+        if self.engine_name == "fp32" and not self.has_fp32:
+            self.failed.emit("这是轻装版，不含原精度（fp32）引擎：先把 Q8_0 权重放好，"
+                             "或改用完整版；托盘菜单里的三档只有前两档可用。")
+            return
         try:
             from core import local_client
             if self.engine_name == "gguf":

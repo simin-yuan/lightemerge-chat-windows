@@ -7,16 +7,18 @@
 不联网 · 不要 API Key · 不上传聊天 · 0.8B 小模型跑在自己的 CPU 上
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2b6cb0.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.2.0-2f855a.svg)](../../releases)
+[![Release](https://img.shields.io/badge/release-v0.4.0-2f855a.svg)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4a5568.svg)](#快速开始)
 [![100% Offline](https://img.shields.io/badge/runtime-100%25%20offline-2f855a.svg)](#隐私)
 [![Zero API Key](https://img.shields.io/badge/API%20key-none-c05621.svg)](#隐私)
+
+<img src="assets/logo_256.png" width="112" alt="LightEmerge 图标">
 
 <img src="docs/screenshot-card.png" width="360" alt="真实运行时的悬浮卡片">
 
 <sub>真实运行截图（不是设计稿）：贴在你的微信窗口右侧，9 秒自动收起</sub>
 
-### [⬇ 下载 v0.2.0（Windows，262 MB，解压即用）](../../releases/latest)
+### [⬇ 下载 v0.4.0（Windows，约 130 MB，解压即用）](../../releases/latest)
 
 </div>
 
@@ -40,19 +42,35 @@
 | 聊天记录去哪 | 上传到对方服务器 | 上传到对方服务器 | **留在本机，运行期零网络** |
 | 要不要 Key / 账号 | 要，还要充值 | 要登录 | **都不要** |
 | 单次成本 | 按 token 计费 | 免费额度 + 排队 | **0 元，随便问** |
-| 延迟 | 1–3 秒（取决于网络） | 3–15 秒（取决于排队） | 4.6 秒（本机 CPU 固定） |
+| 延迟 | 1–3 秒（取决于网络） | 3–15 秒（取决于排队） | **约 1 秒**（本机 CPU 固定） |
 | 断网能不能用 | 不能 | 不能 | **能** |
 | 判断口径 | 各家黑箱 | 每次回答都不一样 | 固定提示词 + 确定性解码，**同一句话永远同一个结论** |
 | 说不准的时候 | 照样给你一个肯定句 | 照样给你一个肯定句 | **标「判不准」，不给假动作** |
 
 ## 三步用起来
 
-1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.3.0-windows-x64.zip`（约 292 MB，含运行时和 llama.cpp，不用装 Python）。
+1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.4.0-windows-x64.zip`（约 130 MB，含运行时、llama.cpp 和离线 OCR，不用装 Python）。
 2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
 3. **第一次会下载模型**（约 803 MB 的 Q8_0 量化版，国内镜像优先，右下角有进度），下完就一直离线。
    想要更小更快的 Q4_K_M（539 MB）或未量化的原精度（1.5 GB），托盘右键 → 运行模式里切。
 
-然后：微信里选中消息 → `Ctrl+C` → `Ctrl+Alt+J`。
+然后什么都不用做：**打开 PC 微信、让它在最前面，来了新消息它自己会判**（默认开）。
+不想要自动的，托盘右键取消勾选「自动跟随微信」，就退回手动：选中消息 `Ctrl+C` → `Ctrl+Alt+J`。
+
+## 打开微信就自动判（v0.4.0）
+
+托盘里默认勾着「自动跟随微信（前台才看）」。它做三件事，每件都为了不打扰你：
+
+1. **只在你正在看微信时工作。** 微信不是前台窗口就完全不截屏——后台刷视频号、群公告滚动，一律不管。
+2. **先比缩略图，不直接 OCR。** 每 2 秒把聊天区缩成 160×90 灰度比一次（约 1 毫秒），
+   平均差低于阈值就当没新消息，一步 OCR 都不做。真的变了才 OCR。
+3. **变了还要复看一次。** 等 0.5 秒再截一帧，两帧都变才算新消息——否则滚动手感、输入法候选、
+   表情动画都会触发判断，截在半条消息上判出来的东西本来就是错的。
+
+命中之后：本地 OCR → Q8_0 判断（约 1 秒）→ 右侧卡片自己刷新。全程不联网、不读微信内存、不注入。
+判断之后有 4 秒冷却，连续来消息也不会把你刷屏。
+
+想停就托盘右键取消勾选，立刻生效；`Ctrl+Alt+J` / `Ctrl+Alt+K` 两个手动入口一直在。
 
 > 想自己改代码 / 用 Python 跑：`pip install -r requirements-lite.txt` 后 `python lightemerge_tray.py`，详见[源码运行](#源码运行)。
 
@@ -61,7 +79,8 @@
 - 运行期**不发任何网络请求**（首次下载权重那一次除外，之后断网照常用）。
 - 不读微信进程、不注入、不 Hook、不截图上传；取微信窗口文字用的是**本机离线 OCR**（RapidOCR）。
 - 唯一的网络动作：首次下载模型（可从日志确认）。下载源三路自动回退：**魔搭国内直连 → hf-mirror → Hugging Face**，每个文件都按内置 sha256 清单逐位校验，校验不过就换下一个源。
-- 判断全在 CPU：0.8B 模型，默认 Q8_0 峰值内存 **1.5 GB**；切原精度 fp32 时 3.2 GB。
+- 判断全在 CPU：0.8B 模型，默认 Q8_0 峰值内存 **1.5 GB**。
+- 「自动跟随」只读屏幕像素：不截屏上传、不读微信进程内存、不注入不 Hook；微信不在前台时一次都不截。
 
 ## 实测到什么程度（不是宣称）
 
@@ -92,6 +111,8 @@ CPU 上 4.5 秒是这套架构的地板**——因为 `causal_conv1d` / `flash-l
 4. **热键我没能用机器自测**：代码里注册成功、两个组合都被占住，但我这边注入的按键送不进交互桌面——
    「按下去真会弹卡片」这一段需要你真人按一次。热键若被别的软件占用，右键菜单里每一项也能点。
 5. **OCR 只在自造截图和悬浮卡片上验过**，真实微信字号/气泡底色/滚动位置还没调。
+   「自动跟随」的触发阈值（缩略图平均差 2.0/255）也只在合成图上标定过，
+   真机上如果出现「不动也判」或「有新消息不判」，就是这条阈值要调——日志里能看到每次触发的字数。
 6. **窗口定位靠类名 + 标题**：微信 3.x `WeChatMainWndForPC`、4.x `WeixinMainWnd`，都对不上时退回「标题含微信的可见大窗口」；多开或改过标题会找不到。
 
 ## 快速开始
@@ -105,9 +126,10 @@ pip install -r requirements-lite.txt
 python lightemerge_tray.py
 ```
 
-首次启动会问要不要下载权重（默认约 520 MB：`le-Q4_K_M.gguf` + tokenizer 几个小文件）。
+首次启动会问要不要下载权重（默认 **803 MB**：`le-Q8_0.gguf` + tokenizer 几个小文件）。
 实测：魔搭直连 1.5 GB 全量权重 162 秒下完（约 9.5 MB/s），10 个文件 sha256 与 HF 逐位一致。
-也可以手动放：默认模式目录里要有 `le-Q4_K_M.gguf` + `config.json`；原精度模式要有 `model.safetensors` + `config.json`。
+也可以手动放：标准模式目录里要有 `le-Q8_0.gguf` + `config.json`；极速模式要 `le-Q4_K_M.gguf`。
+（完整版的「原精度 fp32」还要 `model.safetensors`——轻装包不含 torch，这一档不存在。）
 或者设 `LE_MODEL_DIR` 指过去。
 
 ```bat
@@ -130,7 +152,8 @@ huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/l
 | `Ctrl+Alt+K` | 截微信窗口右侧 → 离线 OCR → 判 |
 | 右键托盘 → 立即判断剪贴板 | 热键被占用时的等价入口 |
 | 右键托盘 → 截屏判断当前微信 | 同上 |
-| 右键托盘 → 运行模式 | 稳健极速 GGUF 4 线程（1.9 s / 918 MB，默认）↔ 狂暴 GGUF 12 线程（0.5 s，临界题可能抖）↔ 原精度 fp32（4.6 s / 3.2 GB） |
+| 右键托盘 → 自动跟随微信 | 勾上=微信前台时自动判（默认）；取消=只留手动入口 |
+| 右键托盘 → 运行模式 | 标准 Q8_0（1.0 s / 1.5 GB，默认，判定与 fp32 逐题一致）↔ 极速 Q4_K_M（0.7 s / 0.9 GB，边界题可能变）｜完整版另有原精度 fp32（4.6 s / 3.2 GB） |
 | 右键托盘 → 改关系口径 | 恋人 / 家人 / 同事 / 领导 / 客户 / 朋友 / 自定义 |
 | 右键托盘 → 打开模型目录 / 查看日志 | 排查问题用 |
 
@@ -141,10 +164,11 @@ huggingface-cli download simin-yuan/LightEmerge-Decide-0.8B --local-dir models/l
 
 ```bat
 pip install pyinstaller
-pyinstaller lightemerge.spec -y
-python scripts/slim.py           :: 减脂：删掉 QML/PDF/视频编解码等用不到的大件
-python scripts/fetch_llama.py     :: 取 llama.cpp 运行库（46 MB，不入库）
-python scripts/zip_release.py v0.3.0
+python scripts/fetch_llama.py     :: 取 llama.cpp 运行库（47 MB，不入库）
+pyinstaller lightemerge-lite.spec --noconfirm --clean   :: 轻装版（约 130 MB，只带 GGUF + OCR）
+pyinstaller lightemerge.spec --noconfirm --clean        :: 完整版（多 378 MB torch，多一档 fp32）
+python scripts/slim.py            :: 减脂：删掉 QML/PDF/视频编解码等用不到的大件
+python scripts/zip_release.py v0.4.0
 ```
 
 CI 也能出包：Actions → **Release** → Run workflow → 填版本号，15 分钟左右产出一个 draft Release。

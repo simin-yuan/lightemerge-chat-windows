@@ -10,24 +10,28 @@
 """
 import os
 
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
 ROOT = os.path.abspath(os.getcwd())
 
 a = Analysis(
     [os.path.join(ROOT, "lightemerge_tray.py")],
     pathex=[ROOT],
-    binaries=[],
+    binaries=collect_dynamic_libs("onnxruntime") + collect_dynamic_libs("rapidocr_onnxruntime"),
     datas=[(os.path.join(ROOT, "assets"), "assets"),
            (os.path.join(ROOT, "core"), "core"),
            (os.path.join(ROOT, "app"), "app")]
+          + collect_data_files("rapidocr_onnxruntime")
           + ([(os.path.join(ROOT, "llama"), "llama")]
              if os.path.isdir(os.path.join(ROOT, "llama")) else []),
     hiddenimports=["core.lite_adapter", "core.local_client", "core.promptfmt", "core.weights",
                    "core.questions_lite", "app.tray_app", "app.overlay", "app.engine",
-                   "app.hotkey", "app.win32_utils", "app.weights_dl", "app.ocr"],
+                   "app.hotkey", "app.win32_utils", "app.weights_dl", "app.ocr", "app.autowatch",
+                   "rapidocr_onnxruntime", "onnxruntime"],
     hookspath=[], hookswaitchildren=False, runtime_hooks=[],
     # 这些要么是 Windows 专属的备用 OCR（exe 里已捆 rapidocr），要么是训练/编译期才用的东西
     excludes=["tkinter", "matplotlib", "PIL", "pandas", "scipy", "IPython", "jupyter", "pytest",
-              "torchvision", "torchaudio", "onnx", "onnxruntime", "winsdk",  # 注意：torch.testing 不能排除，transformers 运行期会 import 它
+              "torchvision", "torchaudio", "onnx", "winsdk",  # 注意：torch.testing 不能排除，transformers 运行期会 import 它
               "torch.utils.tensorboard", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf",
               "PySide6.QtDesigner", "PySide6.QtSql", "PySide6.QtTest"],
     noarchive=False,

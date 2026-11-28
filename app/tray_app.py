@@ -25,6 +25,7 @@ from app.hotkey import HotkeyThread
 from app.overlay import Overlay
 from app import ocr as ocr_mod
 from app import weights_dl, settings as ui_settings
+from app.autowatch import AutoWatch
 
 LOG_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "LightEmerge")
 LOG_PATH = os.path.join(LOG_DIR, "lightemerge.log")
@@ -132,6 +133,10 @@ class TrayApp:
 
         self.relation = "自定义"
         self.main_win = None
+        self._auto = AutoWatch()
+        self._auto.changed.connect(self._on_auto_frame)
+        self._auto.ticked.connect(lambda m: log.info("自动跟随：%s", m))
+        self._busy = False              # 同一时刻只跑一次 OCR+判断，别叠着烧 CPU
         self.hk = HotkeyThread([(1, 0x4A), (2, 0x4B)])
         self.hk.triggered.connect(self._on_hotkey)
         self.hk.failed.connect(self._on_hotkey_failed)
@@ -140,6 +145,10 @@ class TrayApp:
 
         QTimer.singleShot(1200, self.ensure_weights)
 
+        if ui_settings.autowatch():
+            self._auto.start()
+            log.info("自动跟随微信：已开启（微信前台时每 2 秒比对一次画面）")
+
     # ---------- 菜单 ----------
     def _build_menu(self):
         menu = QMenu()
@@ -147,6 +156,10 @@ class TrayApp:
         act_wechat = QAction("截屏判断当前微信（Ctrl+Alt+K）", menu, triggered=self.judge_wechat)
         menu.addAction(act_clip)
         menu.addAction(act_wechat)
+        self.act_auto = QAction("自动跟随微信（前台才看）", menu, checkable=True)
+        self.act_auto.setChecked(ui_settings.autowatch())
+        self.act_auto.triggered.connect(self.toggle_autowatch)
+        menu.addAction(self.act_auto)
         menu.addSeparator()
 
         self.mode_menu = menu.addMenu("运行模式")
@@ -154,7 +167,11 @@ class TrayApp:
         self.mode_group.setExclusive(True)
         # 三档按「稳 → 快 → 原精度」排，默认勾第一档；数字都是本机 12 核实测，不是估的
         self.mode_actions = {}
+        from core.local_client import fp32_available
+        has_fp32 = fp32_available()
         for mode, label in MODE_LABELS:
+            if mode == "fp32" and not has_fp32:
+                continue                      # 轻装版没带 torch，这一档不列出来
             a = QAction(label, self.mode_menu, checkable=True)
             self.mode_group.addAction(a)
             self.mode_menu.addAction(a)
@@ -236,8 +253,51 @@ class TrayApp:
         self.overlay.lb_intent.setText("正在判断…"); self.overlay.show()
         self.engine.submit(txt, self.relation)
 
+    def toggle_autowatch(self, on):
+        """菜单里那个勾：开=跟随微信，关=只留手动热键。立刻生效，写进偏好。"""
+        ui_settings.set_autowatch(bool(on))
+        if on:
+            self._auto.start()
+            self.bubble.say("自动跟随已开启：微信在前台时，有新消息就自己判", 5)
+        else:
+            self._auto.stop()
+            self.bubble.say("自动跟随已暂停，热键照旧可用", 4)
+        log.info("自动跟随 → %s", "开" if on else "关")
+
+    def _on_auto_frame(self, img):
+        """自动跟随送来一帧聊天区图像：后台 OCR，再交给推理线程。"""
+        if self._busy:
+            return
+        self._busy = True
+        self.overlay.lb_intent.setText("微信有新消息，正在判断…")
+        self.overlay.show()
+
+        def work():
+            import threading
+            tmp = os.path.join(os.environ.get("TEMP", "."), "le_auto.png")
+            try:
+                img.save(tmp, "PNG")
+                txt = ocr_mod.text_from_pixmap_file(tmp)
+                if txt is None:
+                    self.engine.failed.emit("没装离线 OCR：pip install rapidocr-onnxruntime")
+                    return
+                txt = txt.strip()
+                if not txt:
+                    return
+                log.info("自动跟随取到 %d 字", len(txt))
+                self.engine.submit(txt, self.relation)
+            except Exception as e:
+                log.warning("自动跟随 OCR 失败：%r", e)
+            finally:
+                self._busy = False
+
+        threading.Thread(target=work, daemon=True).start()
+
     def switch_mode(self, mode):
         """切运行模式：写偏好 → 换后端 → 清已加载模型，下一次判断按新模式跑。"""
+        if mode == "fp32" and not getattr(self.engine, "has_fp32", True):
+            self.bubble.say("轻装版不含原精度引擎（torch 已移除），请在标准/极速之间选", 6)
+            return
         ui_settings.set_engine(mode)
         got = self.engine.set_engine(mode)
         log.info("切运行模式 %s（实际生效 %s）", mode, got)
@@ -301,6 +361,10 @@ class TrayApp:
         (self.judge_clipboard if hid == 1 else self.judge_wechat)()
 
     def quit(self):
+        try:
+            self._auto.stop()
+        except Exception:
+            pass
         try:
             self.hk.stop()
         except Exception:

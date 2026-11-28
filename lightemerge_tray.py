@@ -104,6 +104,17 @@ def fetch_weights() -> int:
 if __name__ == "__main__":
     if "--fetch-weights" in sys.argv:
         sys.exit(fetch_weights())
+    if "--ocr-test" in sys.argv:
+        # 打包版专用：确认离线 OCR 真的在包里（上一版就是漏打，README 说了有、实际没有）
+        i = sys.argv.index("--ocr-test")
+        src = sys.argv[i + 1] if len(sys.argv) > i + 1 else ""
+        from app import ocr
+        eng = ocr.engine_available()
+        print("OCR_ENGINE=", eng)
+        txt = ocr.text_from_file(src) if src else None
+        print("OCR_TEXT=", (txt or "")[:120].replace("\n", " / "))
+        sys.exit(0 if txt else 2)
+
     if "--selftest" in sys.argv:
         i = sys.argv.index("--selftest")
         sample = sys.argv[i + 1] if len(sys.argv) > i + 1 else "这已经是第三次了，你自己看着办吧。"

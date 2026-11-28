@@ -28,12 +28,19 @@ def grab_screen_rect(x, y, w, h):
 
 
 def text_from_pixmap(pm):
-    """OCR 一张图，返回纯文本；没装引擎返回 None。"""
-    eng = engine_available()
-    if eng is None:
+    """OCR 一张 QPixmap，返回纯文本；没装引擎返回 None。"""
+    if engine_available() is None:
         return None
     tmp = os.path.join(os.environ.get("TEMP", "."), "le_ocr.png")
     pm.save(tmp, "PNG")
+    return text_from_file(tmp)
+
+
+def text_from_file(tmp):
+    """OCR 一个已经落盘的图片文件（自动跟随走这条：图像在后台线程里存好再识别）。"""
+    eng = engine_available()
+    if eng is None:
+        return None
     if eng == "rapidocr":
         from rapidocr_onnxruntime import RapidOCR
         out, _ = RapidOCR()(tmp)

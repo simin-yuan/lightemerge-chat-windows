@@ -46,6 +46,57 @@ def _by_title():
     return hits[0] if hits else None
 
 
+def _first_visible(cands):
+    for hwnd in cands:
+        if user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
+            return hwnd
+    return None
+
+
+def find_wechat_hwnd():
+    """返回微信主窗口句柄；找不到返回 None。类名优先，标题兜底。"""
+    cands = []
+    for cls in WEIGHT_CLASSES:
+        h = user32.FindWindowW(cls, None)
+        if h:
+            cands.append(h)
+    h = _first_visible(cands)
+    if h:
+        return h
+    hits = []
+    EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        t = buf.value
+        if ("微信" in t or "WeChat" in t or "Weixin" in t) and "LightEmerge" not in t:
+            r = RECT()
+            if user32.GetWindowRect(hwnd, ctypes.byref(r)) and (r.right - r.left) > 400:
+                hits.append(hwnd)
+        return True
+
+    user32.EnumWindows(EnumProc(cb), 0)
+    return hits[0] if hits else None
+
+
+def is_foreground(hwnd) -> bool:
+    """该窗口是不是当前前台窗口（含它的子窗口在前台的情况）。"""
+    if not hwnd:
+        return False
+    fg = user32.GetForegroundWindow()
+    if not fg:
+        return False
+    if fg == hwnd:
+        return True
+    return user32.GetAncestor(fg, 2) == hwnd      # GA_ROOT
+
+
 def find_wechat_rect():
     """返回微信主窗口屏幕矩形 (x, y, w, h)，找不到返回 None。"""
     for cls in WEIGHT_CLASSES:

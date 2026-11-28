@@ -45,3 +45,15 @@ def set_engine(mode: str) -> None:
         d = load()
         d["engine"] = mode
         save(d)
+
+
+def autowatch() -> bool:
+    """自动跟随微信（默认开）。旧配置文件里没有这一项时按默认开，不用用户再点一次。"""
+    v = load().get("autowatch")
+    return True if v is None else bool(v)
+
+
+def set_autowatch(on: bool) -> None:
+    d = load()
+    d["autowatch"] = bool(on)
+    save(d)
