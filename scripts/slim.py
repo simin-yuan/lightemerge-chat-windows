@@ -44,6 +44,20 @@ def main():
                 removed.append(os.path.relpath(p, DIST))
             except OSError as e:
                 print(f"  跳过 {p}: {e}")
+    # 再清一层：__pycache__/*.pyc。它们跟同目录的 .py 完全重复，
+    # 而且 .pyc 里嵌着构建机的绝对路径（E:\\时晴\\...），发给用户等于顺手公开你的目录结构。
+    for dp, dns, fns in os.walk(DIST, topdown=False):
+        for d in list(dns):
+            if d == "__pycache__":
+                shutil.rmtree(os.path.join(dp, d), ignore_errors=True)
+                removed.append(os.path.relpath(os.path.join(dp, d), DIST))
+        for f in fns:
+            if f.endswith((".pyc", ".pyo")):
+                try:
+                    os.remove(os.path.join(dp, f))
+                    removed.append(os.path.relpath(os.path.join(dp, f), DIST))
+                except OSError:
+                    pass
     after = sum(os.path.getsize(os.path.join(dp, f))
                 for dp, _, fs in os.walk(DIST) for f in fs)
     print(f"删掉 {len(removed)} 项：")

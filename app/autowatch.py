@@ -1,13 +1,7 @@
 # -*- coding: utf-8 -*-
-"""自动跟随微信：只在微信是前台窗口时才看，而且只在画面真的变了才去 OCR。
+"""自动跟随微信：仅微信在前台时监测最新聊天区变化，变化后触发本地 OCR + 判断。
 
-为什么这样切三刀：
-1. 只有前台才看 —— 后台窗口一直在动（视频号、群公告滚动），盯着它等于白烧 CPU；
-2. 先比缩略图、后 OCR —— OCR 一次约 0.4–0.8 秒，2 秒一跑就是几十个点的 CPU；
-   缩到 160×90 灰度比一次约 1 ms，没新消息时几乎量不出来；
-3. 变了再等半秒复看一次 —— 滚动、输入法候选、表情动画都会造成瞬时差异，
-   立刻 OCR 会把聊天区截在半截上，判出来的东西是错的。两次都变才算真变化。
-
+严格避开底部判断条所在区域，杜绝自身刷新触发死循环。
 全部只读屏幕像素：不注入微信、不读进程内存、不 Hook 任何接口。
 """
 from __future__ import annotations
@@ -16,16 +10,15 @@ import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
-from app.win32_utils import find_wechat_hwnd, find_wechat_rect, is_foreground
+from app.win32_utils import find_wechat_hwnd, find_wechat_qt_rect, is_foreground
 
-THUMB_W, THUMB_H = 160, 90        # 缩略图尺寸：够大到能看出"有字变多"，小到比一次不心疼
-DIFF_THRESHOLD = 2.0              # 平均每像素灰度差（0–255），低于这个算没变
-POLL_MS = 2000                    # 轮询间隔
-CONFIRM_MS = 500                  # 变了之后的复看延迟
+THUMB_W, THUMB_H = 160, 90
+DIFF_THRESHOLD = 1.6              # 微信聊天区有新气泡出现时的平均像素变化阈值
+POLL_MS = 1600
+CONFIRM_MS = 450
 
 
 def _thumb(img):
-    """QPixmap/QImage → (灰度字节, 宽, 高)。不带 Qt 依赖的纯计算，方便单测。"""
     from PySide6.QtCore import QSize
     from PySide6.QtGui import QImage
     if not isinstance(img, QImage):
@@ -41,13 +34,12 @@ def _mean_abs_diff(a, b) -> float:
     stride_a, w, h = a[1], a[2], a[3]
     stride_b = b[1]
     na, nb = a[0], b[0]
-    if stride_a == w and stride_b == w:           # 大多数情况下没有行尾填充
+    if stride_a == w and stride_b == w:
         total = 0
         for i in range(w * h):
             d = na[i] - nb[i]
             total += d if d >= 0 else -d
         return total / (w * h)
-    # 有填充：逐行比，跳过填充字节，慢一点但正确
     total, n = 0, 0
     for y in range(h):
         row_a = na[y * stride_a: y * stride_a + w]
@@ -60,14 +52,10 @@ def _mean_abs_diff(a, b) -> float:
 
 
 class AutoWatch(QObject):
-    """微信前台 + 画面变化 → 发 changed(QImage)。
-
-    用法：构造后 start()；托盘菜单里暂停就是 stop()。changed 里给出的是**已经裁好的
-    聊天区图像**，调用方直接丢给 OCR 即可。
-    """
+    """微信前台 + 最新聊天区变化 → 发 changed(QImage)。"""
 
     changed = Signal(object)          # QImage
-    ticked = Signal(str)              # 状态文案（给托盘 tooltip / 日志用，别刷屏）
+    ticked = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -81,11 +69,11 @@ class AutoWatch(QObject):
         self._last = None
         self._pending = None
         self._last_fire = 0.0
-        self._cooldown = 4.0          # 判完至少歇 4 秒，避免连续消息把人刷爆
+        self._cooldown = 3.5
         self._running = False
         self._misses = 0
+        self._first_seen_fired = False
 
-    # ---------- 生命周期 ----------
     @property
     def running(self) -> bool:
         return self._running
@@ -95,6 +83,7 @@ class AutoWatch(QObject):
             return
         self._running = True
         self._last = None
+        self._first_seen_fired = False
         self._timer.start()
 
     def stop(self):
@@ -104,25 +93,21 @@ class AutoWatch(QObject):
         self._last = None
         self._pending = None
 
-    # ---------- 内部 ----------
     def _grab_chat(self):
-        """截微信聊天区，返回 QImage；窗口不在或不可见返回 None。"""
         hwnd = find_wechat_hwnd()
         if not hwnd or not is_foreground(hwnd):
             self._misses += 1
-            if self._misses == 6:          # 约 12 秒提醒一次，不刷日志
+            if self._misses == 8:
                 self.ticked.emit("微信不在前台，自动判断待机中")
                 self._misses = 0
             return None
         self._misses = 0
-        r = find_wechat_rect()
+        r = find_wechat_qt_rect()
         if not r:
             return None
-        x, y, w, h = r
-        # 与手动抓屏同一块区域：右 66% 宽 × 72% 高，去掉标题栏与输入框
-        cw, ch = int(w * 0.66), int(h * 0.72)
         from app import ocr as ocr_mod
-        pm = ocr_mod.grab_screen_rect(x + w - cw, y + int(h * 0.10), cw, ch)
+        cx, cy, cw, ch = ocr_mod.wechat_chat_capture_rect(r)
+        pm = ocr_mod.grab_screen_rect(cx, cy, cw, ch)
         if pm.isNull():
             return None
         return pm.toImage()
@@ -136,15 +121,19 @@ class AutoWatch(QObject):
             return
         t = _thumb(img)
         if self._last is None:
-            self._last = t                  # 第一帧只建基线，不判
+            self._last = t
+            # 首次看到微信在前台时，自动立即读一次当前最新消息，让用户打开微信马上看到效果
+            if not self._first_seen_fired:
+                self._first_seen_fired = True
+                self._last_fire = time.time()
+                self.changed.emit(img)
             return
         if _mean_abs_diff(t, self._last) < DIFF_THRESHOLD:
             return
-        self._pending = img                 # 先记住这一帧，半秒后复看
+        self._pending = img
         self._confirm.start()
 
     def _fire(self):
-        """复看：还变着才算真新消息。"""
         if not self._running:
             return
         now = time.time()
@@ -160,5 +149,4 @@ class AutoWatch(QObject):
         self._last = t
         self._pending = None
         self._last_fire = now
-        # 不放大：rapidocr 在原始分辨率上就够准，放大 3 倍只会把单次 OCR 拖到 2 秒
         self.changed.emit(img)

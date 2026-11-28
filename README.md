@@ -7,7 +7,7 @@
 不联网 · 不要 API Key · 不上传聊天 · 0.8B 小模型跑在自己的 CPU 上
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2b6cb0.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.4.0-2f855a.svg)](../../releases)
+[![Release](https://img.shields.io/badge/release-v0.4.1-2f855a.svg)](../../releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4a5568.svg)](#快速开始)
 [![100% Offline](https://img.shields.io/badge/runtime-100%25%20offline-2f855a.svg)](#隐私)
 [![Zero API Key](https://img.shields.io/badge/API%20key-none-c05621.svg)](#隐私)
@@ -18,7 +18,7 @@
 
 <sub>真实运行截图（不是设计稿）：贴在你的微信窗口右侧，9 秒自动收起</sub>
 
-### [⬇ 下载 v0.4.0（Windows，138 MB，解压即用）](../../releases/latest)
+### [⬇ 下载 v0.4.1（Windows，138 MB，解压即用）](../../releases/latest)
 
 </div>
 
@@ -49,7 +49,7 @@
 
 ## 三步用起来
 
-1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.4.0-windows-x64.zip`（138 MB，含运行时、llama.cpp 和离线 OCR，不用装 Python）。
+1. **下载**：[Releases](../../releases) 里下最新的 `LightEmerge-v0.4.1-windows-x64.zip`（138 MB，含运行时、llama.cpp 和离线 OCR，不用装 Python）。
 2. **解压双击**：解压后进 `LightEmerge判断/`，双击 `LightEmerge判断.exe`，托盘出现图标。
 3. **第一次会下载模型**（约 803 MB 的 Q8_0 量化版，国内镜像优先，右下角有进度），下完就一直离线。
    想要更小更快的 Q4_K_M（539 MB）或未量化的原精度（1.5 GB），托盘右键 → 运行模式里切。
@@ -57,7 +57,16 @@
 然后什么都不用做：**打开 PC 微信、让它在最前面，来了新消息它自己会判**（默认开）。
 不想要自动的，托盘右键取消勾选「自动跟随微信」，就退回手动：选中消息 `Ctrl+C` → `Ctrl+Alt+J`。
 
-## 打开微信就自动判（v0.4.0）
+### v0.4.1 改了什么（2026-11-28）
+
+- **默认吸附在微信右侧外缘**（sidebar）。卡片贴在微信窗口右边，一个像素都不压住聊天区——
+  也就不会被 OCR 读到自己。想换回「紧贴最新消息下方」：托盘右键 → 显示位置 → 内联。
+- **认微信 4.0**：新版客户端进程名从 `WeChat.exe` 变成 `Weixin.exe`，窗口类也不同，现在两代都认。
+- **长消息不再 400**：超长剪贴板内容按窗口截断后判断，不再整段塞给后端。
+- **单实例锁**：重复双击只唤起已有的那个，不会开出两个托盘图标抢同一份配置。
+- **读数更直白**：卡片改成浅色纸面，顶部标出「刚读到」的原文，下面给 Top-2 意图和各自的概率。
+
+## 打开微信就自动判（v0.4.1）
 
 托盘里默认勾着「自动跟随微信（前台才看）」。它做三件事，每件都为了不打扰你：
 
@@ -168,7 +177,7 @@ python scripts/fetch_llama.py     :: 取 llama.cpp 运行库（47 MB，不入库
 pyinstaller lightemerge-lite.spec --noconfirm --clean   :: 轻装版（138 MB，只带 GGUF + OCR）
 pyinstaller lightemerge.spec --noconfirm --clean        :: 完整版（多 378 MB torch，多一档 fp32）
 python scripts/slim.py            :: 减脂：删掉 QML/PDF/视频编解码等用不到的大件
-python scripts/zip_release.py v0.4.0
+python scripts/zip_release.py v0.4.1
 ```
 
 CI 也能出包：Actions → **Release** → Run workflow → 填版本号，15 分钟左右产出一个 draft Release。

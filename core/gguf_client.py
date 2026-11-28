@@ -124,6 +124,9 @@ def _grammar(names: list[str]) -> str:
 
 def _one(state_text: str, question: dict):
     from .promptfmt import render_choice, render_wire
+    # 防止用户复制超长文本超过 llama-server -c 2048 触发 HTTP 400：保留最近 800 字上下文
+    if len(state_text) > 800:
+        state_text = state_text[-800:]
     qtype = question.get("type")
     crit = question.get("criteria")
     is_choice = qtype == "choice" and isinstance(crit, dict) and bool(crit)

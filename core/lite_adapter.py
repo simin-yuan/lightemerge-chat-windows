@@ -40,16 +40,19 @@ def _top(state: str, q: dict):
 
 
 def analyze(messages: list, relationship: str, reply_to: str | None = None) -> dict:
-    """一次前向：意图 6 选 1。红灯只由「异常套路风险」触发。"""
+    """一次前向：意图 6 选 1，保留完整 6 类校准概率分布。红灯只由「异常套路风险」触发。"""
     state = local_client._state_text(_q.build_state(messages, relationship, reply_to=reply_to))
-    intent, p_intent = _top(state, LITE_QUESTIONS["intent"])
+    all_probs = _probs(state, LITE_QUESTIONS["intent"])
+    ranked = sorted(all_probs.items(), key=lambda kv: kv[1], reverse=True)
+    intent, p_intent = ranked[0][0], float(ranked[0][1])
 
     red = intent == "异常套路风险"
     action = ACTION_BY_INTENT.get(intent, "积极推进")
 
     answers = {
         "true_intent": {"type": "choice", "choice": intent, "confidence": p_intent,
-                        "probabilities": {intent: p_intent}},
+                        "probabilities": {k: float(v) for k, v in ranked},
+                        "top2": [(k, float(v)) for k, v in ranked[:2]]},
         "danger_level": {"type": "score", "score": 9 if red else 0,
                          "choice": "红灯" if red else "", "scam_alert": red},
         "best_action": {"type": "choice", "choice": action, "confidence": p_intent,

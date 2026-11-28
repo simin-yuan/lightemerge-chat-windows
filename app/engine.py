@@ -35,9 +35,10 @@ class Engine(QThread):
                 pass
 
     # ---------- 外部接口 ----------
-    def submit(self, text, relation):
+    def submit(self, text, relation, snippet="", manual_clip=False):
         with self._lock:
-            self._queue.append((text, relation))
+            # 队列只保留最新一条，避免消息连发时积压旧判断
+            self._queue = [(text, relation, snippet, manual_clip)]
         if not self.isRunning():
             self.start()
 
@@ -106,11 +107,13 @@ class Engine(QThread):
             with self._lock:
                 if not self._queue:
                     return
-                text, rel = self._queue.pop(0)
+                text, rel, snippet, manual_clip = self._queue.pop(0)
             self.started_one.emit(text[:24])
             try:
                 r = analyze([("her", text)], rel)
                 r["_text"] = text
+                r["_snippet"] = snippet or text.splitlines()[-1].strip()
+                r["_manual_clip"] = manual_clip
                 self.result.emit(r)
             except Exception as e:
                 self.failed.emit(f"{type(e).__name__}: {e}")

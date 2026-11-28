@@ -57,3 +57,16 @@ def set_autowatch(on: bool) -> None:
     d = load()
     d["autowatch"] = bool(on)
     save(d)
+
+
+def dock_mode() -> str:
+    """显示位置：sidebar（吸附微信右侧外缘，默认，0 遮挡）或 inline（紧贴最新消息正下方）。"""
+    m = str(load().get("dock_mode") or "sidebar").lower()
+    return m if m in ("inline", "sidebar") else "sidebar"
+
+
+def set_dock_mode(mode: str) -> None:
+    if mode in ("inline", "sidebar"):
+        d = load()
+        d["dock_mode"] = mode
+        save(d)
